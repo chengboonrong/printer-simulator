@@ -1,9 +1,10 @@
 use nix::ifaddrs::getifaddrs;
 use nix::net::if_::InterfaceFlags;
-use serde_json::{Value, json};
+use serde_json::Value;
+use std::collections::BTreeMap;
 use std::{collections::HashSet, net::Ipv4Addr};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LocalNet {
     pub address: Ipv4Addr,
     pub interface: u32,
@@ -28,10 +29,45 @@ pub fn interfaces() -> Vec<LocalNet> {
     .collect()
 }
 
-// The native window accepts one peer and a selection of already assigned IPs.
-pub fn command(request: &str, networks: &[LocalNet]) -> Result<Value, &'static str> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Sharing {
+    pub net: LocalNet,
+    pub client: Ipv4Addr,
+    pub addresses: BTreeMap<u32, Ipv4Addr>,
+}
+
+impl Sharing {
+    pub fn available(&self, networks: &[LocalNet]) -> bool {
+        let mask = self.net.mask;
+        networks.contains(&self.net)
+            && !networks.iter().any(|n| n.address == self.client)
+            && self.addresses.values().all(|ip| {
+                let addr = u32::from(*ip);
+                let host = addr & !mask;
+                ip.is_private()
+                    && host != 0
+                    && host != !mask
+                    && (addr ^ u32::from(self.client)) & mask == 0
+                    && networks
+                        .iter()
+                        .any(|n| n.address == *ip && n.interface == self.net.interface)
+            })
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Command {
+    Status,
+    Disable,
+    Enable(Sharing),
+}
+
+// Only the native window can change sharing. Every address must already
+// belong to the same private interface as the single selected sender.
+pub(crate) fn command(request: &str, networks: &[LocalNet]) -> Result<Command, &'static str> {
     match request {
-        "status" | "disable" => return Ok(json!({"action":request})),
+        "status" => return Ok(Command::Status),
+        "disable" => return Ok(Command::Disable),
         _ => {}
     }
     let config = serde_json::from_str::<Value>(request).ok();
@@ -58,44 +94,80 @@ pub fn command(request: &str, networks: &[LocalNet]) -> Result<Value, &'static s
     if routes.next().is_some() {
         return Err("Two Mac interfaces match. Disconnect one and try again.");
     }
-    let mut command = json!({"action":"enable", "host":net.address, "client":ip});
-    if let Some(config) = config {
-        let addresses = config["addresses"]
-            .as_object()
-            .filter(|a| !a.is_empty())
-            .ok_or("Assign a Mac IP address to each printer.")?;
-        let mut used = HashSet::new();
-        for value in addresses.values() {
-            let selected = value
-                .as_str()
-                .and_then(|s| s.parse::<Ipv4Addr>().ok())
-                .ok_or("Choose an IP address for each printer.")?;
-            if !used.insert(selected) {
-                return Err("Each printer needs a different IP address.");
-            }
-            if !networks
-                .iter()
-                .any(|n| n.address == selected && n.interface == net.interface)
-                || (u32::from(selected) ^ u32::from(ip)) & net.mask != 0
-            {
-                return Err(
-                    "Choose addresses assigned to this Mac on the sending device’s network.",
-                );
-            }
-        }
-        command["addresses"] = config["addresses"].clone();
+    let addresses: BTreeMap<u32, Ipv4Addr> = if let Some(mut config) = config {
+        serde_json::from_value(config["addresses"].take())
+            .map_err(|_| "Choose an IP address for each printer.")?
+    } else {
+        BTreeMap::from([(1, net.address)])
+    };
+    if addresses.is_empty() {
+        return Err("Assign a Mac IP address to each printer.");
     }
-    Ok(command)
+    if addresses.values().collect::<HashSet<_>>().len() != addresses.len() {
+        return Err("Each printer needs a different IP address.");
+    }
+    let sharing = Sharing {
+        net: *net,
+        client: ip,
+        addresses,
+    };
+    if !sharing.available(networks) {
+        return Err("Choose addresses assigned to this Mac on the sending device’s network.");
+    }
+    Ok(Command::Enable(sharing))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     const LAN: LocalNet = LocalNet {
         address: Ipv4Addr::new(192, 168, 3, 7),
         interface: 0,
         mask: 0xffffff00,
     };
+    #[test]
+    fn sharing_stops_if_an_address_disappears_or_changes_interface() {
+        let alias = LocalNet {
+            address: Ipv4Addr::new(192, 168, 3, 8),
+            mask: u32::MAX,
+            ..LAN
+        };
+        let request =
+            json!({"client":"192.168.3.5","addresses":{"1":"192.168.3.7","2":"192.168.3.8"}})
+                .to_string();
+        let Command::Enable(settings) = command(&request, &[LAN, alias]).unwrap() else {
+            panic!("missing share")
+        };
+        assert!(settings.available(&[LAN, alias]));
+        assert!(!settings.available(&[LAN]));
+        assert!(!settings.available(&[
+            LAN,
+            LocalNet {
+                interface: 1,
+                ..alias
+            }
+        ]));
+        assert!(!settings.available(&[
+            LocalNet {
+                interface: 1,
+                ..LAN
+            },
+            LocalNet {
+                interface: 1,
+                ..alias
+            }
+        ]));
+        assert!(!settings.available(&[
+            LAN,
+            alias,
+            LocalNet {
+                address: settings.client,
+                ..alias
+            }
+        ]));
+    }
+
     #[test]
     fn assigns_each_printer_a_distinct_local_address_on_the_clients_lan() {
         let alias = LocalNet {
@@ -108,10 +180,10 @@ mod tests {
             let config = json!({"client":"192.168.3.5","addresses":{"1":"192.168.3.7","2":second}});
             command(&config.to_string(), &inputs)
         };
-        assert_eq!(
-            request("192.168.3.8").unwrap()["addresses"]["2"],
-            "192.168.3.8"
-        );
+        let Command::Enable(s) = request("192.168.3.8").unwrap() else {
+            panic!("expected a valid printer address")
+        };
+        assert_eq!(s.addresses[&2], alias.address);
         for ip in [
             "192.168.3.7",
             "192.168.3.5",
@@ -126,10 +198,14 @@ mod tests {
     fn limits_the_listener_to_one_peer() {
         assert_eq!(
             command("192.168.3.5", &[LAN]),
-            Ok(json!({"action":"enable","host":"192.168.3.7","client":"192.168.3.5"}))
+            Ok(Command::Enable(Sharing {
+                net: LAN,
+                client: Ipv4Addr::new(192, 168, 3, 5),
+                addresses: BTreeMap::from([(1, LAN.address)])
+            }))
         );
-        assert_eq!(command("disable", &[]), Ok(json!({"action":"disable"})));
-        assert_eq!(command("status", &[]), Ok(json!({"action":"status"})));
+        assert_eq!(command("disable", &[]), Ok(Command::Disable));
+        assert_eq!(command("status", &[]), Ok(Command::Status));
         for ip in [
             "192.168.3.7",
             "192.168.3.0",

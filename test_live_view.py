@@ -2,6 +2,7 @@
 import json
 import socket
 import subprocess
+import os
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -14,7 +15,7 @@ const app = await startEmulatorApp({
   host: '127.0.0.1', client: '10.0.2.16', model: 'TM-L100', serial: 'TESTL10001',
   tcpPort: 0, udpPort: 0, httpPort: 0,
 });
-console.log(app.httpPort, app.emulator.tcpPort);
+console.log(JSON.stringify({ready:app.httpPort, tcp:app.emulator.tcpPort}));
 process.stdin.resume().once('end', () => app.stop());
 """
 
@@ -234,12 +235,16 @@ def check_remove_printer(page):
 
 
 def test_live_view():
-    with subprocess.Popen(['node', '--input-type=module', '-e', SERVER], cwd=HERE, text=True,
+    command = (['cargo', 'run', '--quiet', '--locked', '--manifest-path', 'desktop/Cargo.toml',
+                '--example', 'engine'] if os.environ.get('TEST_RUST_ENGINE') else
+               ['node', '--input-type=module', '-e', SERVER])
+    with subprocess.Popen(command, cwd=HERE, text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as server:
         try:
-            http, port = map(int, server.stdout.readline().split())
+            ports = json.loads(server.stdout.readline())
+            http, port = ports['ready'], ports['tcp']
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch()
+                browser = getattr(playwright, os.environ.get('TEST_BROWSER', 'chromium')).launch()
                 try:
                     page = browser.new_page(reduced_motion='no-preference')
                     url = f'http://127.0.0.1:{http}'

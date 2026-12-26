@@ -29,7 +29,7 @@ export interface RunningApp {
   stop(): Promise<void>;
 }
 
-/** Starts the emulator and its HTTP viewer; shared by the CLI and the desktop app. */
+/** Starts the browser and Android launchers' simulator and HTTP viewer. */
 export async function startEmulatorApp(options: AppOptions): Promise<RunningApp> {
   const printers = new Printers(options);
   const {emulator, logs} = await printers.start();

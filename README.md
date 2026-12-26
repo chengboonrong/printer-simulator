@@ -2,7 +2,7 @@
 
 **Test ESC/POS receipts and TM-L100 labels on your Mac.** Send one order to the counter, kitchen and packing station. Give each printer its own IP on TCP port 9100, watch the paper feed and cut, and see how your point-of-sale app handles an empty roll.
 
-[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip) · [Set up multiple printers](#multiple-printers)
+[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip) · [Set up multiple printers](#multiple-printers)
 
 [![Watch the introduction. A virtual TM-L100 prints a receipt and a matching label for North Pier Bakery order 027.](docs/media/intro-cover.jpg)](https://chengboonrong.github.io/printer-simulator/#film)
 
@@ -14,11 +14,13 @@ The website runs a self-contained preview. The Mac app and local browser viewer 
 
 ### Mac app
 
-1. Download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip) for **macOS 13.5 or later** on Apple silicon or Intel. Unzip it and move **Printer Simulator.app** to Applications.
+1. Download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip) for **macOS 13.5 or later** on Apple silicon or Intel. Unzip it and move **Printer Simulator.app** to Applications.
 2. Open the app and click **Print receipt**. Look for order **027**, a total of **RM 20.00** and a cut.
 3. Click **Print label**. The same order should show **Olive roll × 2**. Both jobs appear in history.
 
-The **v1.1.0** download includes its runtime, a Developer ID signature and a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/SHA256SUMS.txt).
+The **v1.2.0** universal download is **2.77 MB**. The printing engine runs in Rust and the viewer uses macOS WebKit. No Node.js installation is needed. The app is signed with Developer ID and has a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/SHA256SUMS.txt).
+
+On an M1 Max, the whole app used **74.2 MB at idle** and **74.7 MB after 120 jobs on 12 printers**. That includes WebKit. See the [memory benchmark](desktop/BENCHMARK.md) for the comparison with v1.1.0, large-image tests and individual readings.
 
 ### Browser viewer
 
@@ -145,37 +147,41 @@ Press **Control-C** to end the session. Turn USB debugging off if you enabled it
 
 This independent project implements a subset of ESC/POS with selected Epson TM-L100 liner-free label status and ENPC replies. Other clients that emit the supported raw commands can work. Compatibility depends on the commands and handshake used by the client.
 
+- The Mac engine keeps the most recent 100 jobs per printer in memory. It rejects raw print jobs over 16 MiB and limits expanded image and QR data to 16 MiB per job.
 - Native QR and barcode commands show their payloads as placeholders. Rasterized codes display as image pixels.
 - AirPrint, Bluetooth printing, ZPL and TSPL are outside the simulator's scope.
 - Verify physical margins, heat, cutter timing, adhesive stock and scan quality on the target hardware. This project is unaffiliated with Epson.
 
 ## Develop and test
 
-The [TypeScript engine](src/) parses jobs and serves the viewer. The [Rust desktop app](desktop/) manages the window, WebKit, sharing and the bundled Node.js process.
+The [Mac engine](desktop/src/) handles ESC/POS decoding, TCP printing, Epson UDP queries, per-printer state and the local viewer API in Rust. A single I/O thread serves all printers. The [browser and Android launchers](src/) keep the TypeScript engine so you can use them without compiling a Mac app. Both engines serve the same viewer.
+
+Use Node.js 22.18+ and current stable Rust. Cargo uses Node.js at build time to assemble the offline viewer. The installed app contains a single executable with the viewer and sample streams embedded.
 
 ```sh
+cargo test --locked --manifest-path desktop/Cargo.toml
 node --test tm-l100.test.mjs printers.test.mjs desktop/engine.test.mjs
 ```
 
-The separate-IP socket tests run on Linux with loopback addresses `127.0.0.2` through `127.0.0.4` available. On macOS, set `TEST_PRINTER_ALIASES=1` only if you have assigned those addresses to `lo0` and their printer ports are free.
+The socket tests for separate IPs run on Linux with loopback addresses `127.0.0.2` through `127.0.0.4` available. For the Rust engine on Linux, use `cargo test --locked --manifest-path desktop/Cargo.toml --lib`. On macOS, set `TEST_PRINTER_ALIASES=1` for the Node.js tests only if you have assigned those addresses to `lo0` and their printer ports are free.
 
-The optional browser test checks the feed, cut, replay, custom raster round trip, printer selection and Wi-Fi mapping. Use a Python environment with Playwright and Chromium installed.
+The optional viewer tests check the paper feed, cut, replay, custom raster round trip, printer selection and Wi-Fi mapping. Run the browser launcher in Chromium and the Mac engine in WebKit with Python and Playwright.
 
 ```sh
 python3 -m pip install playwright
-python3 -m playwright install chromium
+python3 -m playwright install chromium webkit
 python3 test_live_view.py
+TEST_RUST_ENGINE=1 TEST_BROWSER=webkit python3 test_live_view.py
 ```
 
-To build the universal Mac app, install Xcode command line tools, Python 3 and Rust with rustup. The build verifies pinned Node.js archives, packages the app and writes the ZIP to `desktop/target/package/`.
+To build the universal Mac app, install Xcode command line tools, Python 3 and Rust with rustup. The build writes the app and ZIP to `desktop/target/package/`.
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
-cargo test --locked --manifest-path desktop/Cargo.toml
 ./desktop/build.sh
 ```
 
-The build strips TypeScript types before packaging so the bundled engine can run with `--jitless` under the hardened runtime. Local builds use an ad hoc signature by default. Set `DEVELOPER_ID_APPLICATION` to your signing identity to sign both executables for distribution. [Apple notarization and stapling](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/) are separate release steps.
+Local builds use an ad hoc signature by default. Set `DEVELOPER_ID_APPLICATION` to your signing identity to sign the app for distribution. [Apple notarization and stapling](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/) are separate release steps.
 
 Run `swift samples/generate.swift` on macOS to regenerate both sample streams. The [landing page](docs/) and [film source](film/) are independent of the print engine.
 

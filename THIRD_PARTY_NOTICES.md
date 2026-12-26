@@ -1,6 +1,7 @@
 # Third-party notices
 
-The ENPC reply layouts (`src/enpc.ts`) and the ESC/POS query responses (`src/query-responder.ts`) are based on
+The ENPC reply layouts and ESC/POS query responses in `desktop/src/protocol.rs`,
+`src/enpc.ts` and `src/query-responder.ts` are based on
 Thermal Printer Simulator (https://github.com/mertizci/thermal-printer-simulator), used under the MIT License:
 
 ```

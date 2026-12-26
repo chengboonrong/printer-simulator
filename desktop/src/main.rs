@@ -1,11 +1,8 @@
-mod engine;
-mod network;
-
-use engine::Engine;
 use muda::{
     Menu, MenuEvent, MenuItem, PredefinedMenuItem as Standard, Submenu,
     accelerator::{Accelerator, Code, Modifiers},
 };
+use printer_simulator::{Engine, network};
 use serde_json::{Value, json};
 use std::error::Error;
 use tao::{
@@ -23,7 +20,6 @@ enum Action {
     Menu(String),
     Network(String),
     Status(Value),
-    Stopped,
 }
 
 fn menu(proxy: EventLoopProxy<Action>) -> muda::Result<Menu> {
@@ -122,8 +118,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         .with_background_color((34, 36, 40, 255))
         .with_incognito(true)
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny);
-    let (mut engine, view) = match Engine::launch(events.create_proxy()) {
-        Ok((engine, url)) => {
+    let status_events = events.create_proxy();
+    let (mut engine, view) = match Engine::launch(true, move |status| {
+        let _ = status_events.send_event(Action::Status(status));
+    }) {
+        Ok(engine) => {
+            let url = format!("http://{}/", engine.http);
             let allowed = url.clone();
             let proxy = events.create_proxy();
             let view = builder
@@ -162,25 +162,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             Event::LoopDestroyed => drop(engine.take()),
             Event::UserEvent(action) => match action {
                 Action::Network(request) => {
-                    match network::command(&request, &network::interfaces()) {
-                        Ok(command) => {
-                            if let Some(active) = engine.as_mut()
-                                && active.send(command).is_err()
-                            {
-                                display_status(&view, json!({"stopped":true}));
-                            }
-                        }
-                        Err(error) => display_status(&view, json!({"error":error})),
+                    if let Some(active) = &engine
+                        && let Err(error) = active.send(request)
+                    {
+                        display_status(&view, json!({"error":error.to_string()}));
                     }
                 }
                 Action::Menu(id) => {
                     let _ = view.evaluate_script(&format!("window.printerMenu?.({})", json!(id)));
                 }
                 Action::Status(status) => display_status(&view, status),
-                Action::Stopped => {
-                    drop(engine.take());
-                    display_status(&view, json!({"stopped":true}));
-                }
             },
             _ => {}
         }

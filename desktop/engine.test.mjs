@@ -28,10 +28,10 @@ function query(port, timeout = 2000) {
   });
 }
 
-async function print(port) {
+async function print(port, bytes = label) {
   const socket = net.connect(port, local);
   const chunks = [];
-  socket.once('connect', () => socket.end(label));
+  socket.once('connect', () => socket.end(bytes));
   for await (const chunk of socket) chunks.push(chunk);
   return Buffer.concat(chunks);
 }
@@ -99,20 +99,24 @@ test('busy TCP or UDP ports leave the local printer available and a retry succee
   await assert.rejects(printer.listen('0.0.0.0', local, 0, 0), /Specify/);
 });
 
-test('desktop starts private, rejects an invalid peer and stops on parent exit', {timeout: 10000}, async t => {
-  const child = spawn(process.execPath, ['desktop/engine.mjs'], {
+async function startDesktop(t) {
+  const child = spawn('cargo', ['run', '--quiet', '--locked', '--manifest-path', 'desktop/Cargo.toml', '--example', 'engine'], {
     cwd: new URL('../', import.meta.url), stdio: ['pipe', 'pipe', 'inherit'],
   });
   t.after(() => { if (child.exitCode === null) child.kill(); });
   const lines = createInterface({input: child.stdout})[Symbol.asyncIterator]();
   const next = async () => JSON.parse((await lines.next()).value);
-  const { ready, tcp } = await next();
-  assert.ok(ready && tcp);
-  child.stdin.write('{"action":"status"}\n');
+  const { ready, tcp, udp } = await next();
+  assert.ok(ready && tcp && udp);
+  return {child, next, tcp, udp, api: 'http://127.0.0.1:' + ready + '/api/'};
+}
+
+test('Rust desktop starts private, rejects an invalid peer and stops on exit', {timeout: 180000}, async t => {
+  const {child, next, tcp, api} = await startDesktop(t);
+  child.stdin.write('status\n');
   assert.deepEqual(await next(), {host: null, client: null});
-  child.stdin.write('{"action":"enable","host":"127.0.0.1","client":"127.0.0.1"}\n');
-  assert.match((await next()).error, /addresses/);
-  const api = 'http://127.0.0.1:' + ready + '/api/';
+  child.stdin.write('{"client":"127.0.0.1","addresses":{"1":"127.0.0.1"}}\n');
+  assert.match((await next()).error, /private IPv4 address/);
   assert.equal((await fetch(api + 'printer', {headers: {origin: 'http://example.com'}})).status, 403);
   await print(tcp);
   assert.equal((await (await fetch(api + 'receipts')).json()).length, 1);
@@ -122,17 +126,23 @@ test('desktop starts private, rejects an invalid peer and stops on parent exit',
   await assert.rejects(print(tcp), {code: 'ECONNREFUSED'});
 });
 
-test('sharing stops if an alias vanishes or moves to a different network', async () => {
-  const { canShare } = await import('../src/network.ts');
-  const main = {name:'en0', address:'192.168.3.7', netmask:'255.255.255.0'};
-  const alias = {name:'en0', address:'192.168.3.8', netmask:'255.255.255.255'};
-  const shares = {'1': main.address, '2': alias.address};
-  const allowed = (networks, peer = '192.168.3.5') => canShare(main.address, peer, shares, networks);
-  assert.equal(allowed([main, alias]), true);
-  assert.equal(allowed([main]), false);
-  assert.equal(allowed([main, {...alias, name:'en1'}]), false);
-  assert.equal(allowed([main, alias], alias.address), false);
-  assert.equal(allowed([main, alias], '192.168.3.255'), false);
-  assert.equal(allowed([main, alias], '192.168.4.5'), false);
-  assert.equal(canShare(main.address,'192.168.3.5',{'1':'0.0.0.0'},[main]), false);
+test('Rust desktop and browser return the same Epson replies and print content', {timeout: 180000}, async t => {
+  const {tcp, udp, api, child} = await startDesktop(t);
+  const app = await startEmulatorApp(options);
+  t.after(() => app.stop());
+  assert.deepEqual(await query(udp), await query(app.emulator.udpPort));
+  const receipt = await readFile(new URL('../samples/receipt.bin', import.meta.url));
+  const formatted = Buffer.from('\x1b@\x1bE\x01Bold\x1bE\x00\x1d!\x11 Big\n\x1dV\x00', 'latin1');
+  for (const packet of [receipt, label, formatted]) {
+    const arrival = once(app.emulator, 'receipt');
+    assert.deepEqual(await print(tcp, packet), await print(app.emulator.tcpPort, packet));
+    const [expected] = await arrival;
+    const actual = await (await fetch(api + 'receipts/last')).json();
+    for (const key of ['lfc', 'bytes', 'blocks', 'warnings']) {
+      assert.deepEqual(actual[key], expected[key], key);
+    }
+  }
+  const exited = once(child, 'exit');
+  child.stdin.end();
+  assert.deepEqual(await exited, [0, null]);
 });

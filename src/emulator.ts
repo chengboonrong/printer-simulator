@@ -94,8 +94,7 @@ export class PrinterEmulator extends EventEmitter<EmulatorEvents> {
     this.main = await this.listen(host, host === '127.0.0.1' ? host : client, tcpPort, udpPort);
   }
 
-  // The desktop app can add a second, IP-restricted interface. Both interfaces
-  // use the same printer, so changing Wi-Fi never resets state or job history.
+  // Additional IP-restricted interfaces share the printer's state and job history.
   async listen(host: string, client: string, tcpPort = 9100, udpPort = ENPC_PORT) {
     if (!net.isIPv4(host) || !net.isIPv4(client) || host === '0.0.0.0') throw new Error('Specify a local address and a client IPv4 address.');
     const udp = await this.startUdp(host, client, udpPort);
