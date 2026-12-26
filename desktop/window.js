@@ -11,7 +11,7 @@ window.addEventListener('DOMContentLoaded', () => {
     #wifi-panel.enabled #wifi-indicator { color: #9febca; }
     #wifi-address { margin: 3px 0 4px; font: 13px/1.5 Menlo, monospace; color: #b4e4cf; }
     #wifi-address:empty { display:none; }
-    #wifi { color-scheme:dark; width:min(428px,90vw); padding:22px; background:#222428;
+    #wifi { color-scheme:dark; width:min(475px,90vw); padding:22px; background:#222428;
       color:#eff0f1; border:1px solid #50545b; border-radius:12px; box-shadow:0 18px 50px #0007; }
     #wifi::backdrop { background:#08090ca6; }
     #wifi h2 { font-size:18px; margin:0; }
@@ -20,10 +20,21 @@ window.addEventListener('DOMContentLoaded', () => {
     #wifi input { width:100%; font:15px Menlo,monospace; padding:10px;
       background:#191b1f; color:#fff; border:1px solid #62676f; border-radius:5px; }
     #wifi input::placeholder { color:#a9afb6; }
-    #wifi dl { margin:18px 0 0; padding:13px; background:#303338; border-radius:6px;
-      display:grid; grid-template-columns:auto 1fr; gap:9px; font-size:13px; }
-    #wifi dt { color:#c6cbd1; }
-    #wifi dd { margin:0; font-weight:550; text-align:right; user-select:text; }
+    #wifi-routes { background:#2c2f34; border:1px solid #404348; border-radius:9px; }
+    #wifi-routes label { display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:10px 12px; margin:0; overflow-wrap:anywhere; }
+    #wifi-routes label + label { border-top:1px solid #44474b; }
+    #wifi select { color-scheme:dark; font:13px Menlo,monospace; background:#1c1e22; color:#eee;
+      border:1px solid #5a5d62; border-radius:6px; padding:6px; }
+    #wifi-routes select { width:175px; flex:none; }
+    #wifi-routes select:disabled { opacity:1; color:#b4e4cf; }
+    #wifi .route-heading { font-weight:600; color:#f2f3f4; margin:16px 0 9px; }
+    #wifi .route-heading span { color:#b4e4cf; float:right; font-weight:500; }
+    #wifi summary { color:#b4e4cf; cursor:pointer; font-size:13px; margin:14px 0; }
+    #wifi details p { margin:8px 0; }
+    #wifi #alias-command { font-size:13px; color:#ffb29d; margin-top:10px; }
+    #wifi #alias-command:empty { display:none; }
+    #wifi select:focus-visible { outline:2px solid #b4e4cf; }
     #wifi-message { min-height:20px; margin:12px 0 16px; }
     #wifi-message.error { color:#ffb29d; }
     #wifi-actions { display:flex; justify-content:flex-end; gap:8px; }
@@ -49,16 +60,21 @@ window.addEventListener('DOMContentLoaded', () => {
     <dialog id="wifi" aria-labelledby="wifi-title">
       <form id="wifi-form">
         <h2 id="wifi-title">Wi-Fi printing</h2>
-        <p>Connect both devices to the same private network. The printer will accept network jobs from the address you enter.</p>
+        <p>Use the same private network. Only the sending device below can print to these addresses.</p>
         <label for="wifi-peer">Sending device’s IPv4 address</label>
         <input id="wifi-peer" type="text" spellcheck="false" autocomplete="off" autofocus maxlength="15"
           placeholder="e.g. 192.168.1.50" required>
-        <dl>
-          <dt>Printer IP on this Mac</dt><dd id="wifi-ip">Checking…</dd>
-          <dt>Printer type</dt><dd>Network ESC/POS</dd>
-          <dt>Print port</dt><dd>TCP 9100</dd>
-          <dt>Epson queries</dt><dd>UDP 3289</dd>
-        </dl>
+        <p class="route-heading">Printer IPs on this Mac <span>TCP 9100 · UDP 3289</span></p>
+        <div id="wifi-routes"></div>
+        <details id="alias-help">
+          <summary>Set up another IP address</summary>
+          <p>Reserve an unused address for this Mac on your router first. Enter it here to prepare the Terminal commands. This app never runs them.</p>
+          <label for="alias-ip">Reserved IPv4 address</label>
+          <input id="alias-ip" type="text" maxlength="15" spellcheck="false" placeholder="Reserved printer IP" autocomplete="off">
+          <div id="alias-command"></div>
+          <p>Run the add command in Terminal, then refresh. After testing, stop sharing and remove only the address you added.</p>
+          <button type="button" id="refresh-networks">Refresh addresses</button>
+        </details>
         <p id="wifi-message" role="status"></p>
         <div id="wifi-actions">
           <button type="button" id="wifi-close">Done</button>
@@ -71,30 +87,108 @@ window.addEventListener('DOMContentLoaded', () => {
   const peer = document.querySelector('#wifi-peer');
   const submit = document.querySelector('#wifi-submit');
   const message = document.querySelector('#wifi-message');
-  let enabled = false;
+  const routes = document.querySelector('#wifi-routes');
+  const alias = document.querySelector('#alias-ip');
+  const aliasHelp = document.querySelector('#alias-help');
+  const instructions = document.querySelector('#alias-command');
   const send = command => window.ipc.postMessage(command);
-  window.wifiStatus = ({host, client, addresses, error, stopped}) => {
+  let enabled = false;
+  let networks = [], printers = [], assigned = {};
+
+  function addressNumber(input) {
+    const parts = input.split('.');
+    if (parts.length !== 4 || parts.some(p => !/^(0|[1-9][0-9]{0,2})$/.test(p) || +p > 255)) return null;
+    return parts.reduce((n, p) => n * 256 + Number(p), 0);
+  }
+
+  function checkAlias() {
+    const ip = alias.value.trim();
+    instructions.textContent = '';
+    if (!ip) return;
+    const number = addressNumber(ip);
+    const matching = networks.filter(n => {
+      const id = number & ~n.mask;
+      return /^en\d+$/.test(n.name) && ((addressNumber(n.address) ^ number) & n.mask) === 0 &&
+        id !== 0 && id !== ~n.mask;
+    });
+    if (number === null || matching.length !== 1 || ip === peer.value.trim() ||
+        networks.some(n => n.address === ip)) {
+      instructions.textContent = 'Use an unused address on the same subnet as the Mac.';
+      return;
+    }
+    addressCommands(instructions, matching[0].name, ip);
+  }
+  alias.oninput = peer.oninput = checkAlias;
+  document.querySelector('#refresh-networks').onclick = () => send('status');
+
+  function checkRoutes(error) {
+    const ips = Object.values(assigned);
+    const missing = printers.length - networks.length;
+    let issue = error;
+    if (!issue && !enabled) {
+      if (!networks.length) issue = 'Connect this Mac to a private Wi-Fi network.';
+      else if (missing > 0) issue = 'Assign ' + missing + ' more IP address' + (missing === 1 ? '' : 'es') + ' to this Mac to share all printers.';
+      else if (ips.includes('') || new Set(ips).size !== printers.length) issue = 'Choose a different Mac IP address for every printer.';
+    }
+    message.classList.toggle('error', !!issue);
+    message.textContent = issue || (enabled
+      ? 'On the sending device, add each IP as a network ESC/POS printer on TCP port 9100.'
+      : 'The viewer stays on the Mac. Sharing turns off when you quit.');
+    submit.disabled = !enabled && (!printers.length || missing > 0 || ips.includes('') || new Set(ips).size !== printers.length);
+  }
+
+  function renderRoutes(error) {
+    const available = networks.map(n => n.address);
+    const previous = assigned;
+    assigned = {};
+    routes.replaceChildren();
+    for (const p of printers) {
+      const row = document.createElement('label');
+      row.append(document.createTextNode(p.name));
+      const field = document.createElement('select');
+      field.dataset.route = p.id;
+      field.disabled = enabled;
+      field.add(new Option('Choose an IP', ''));
+      for (const ip of available) field.add(new Option(ip, ip));
+      const preferred = previous[p.id];
+      field.value = available.includes(preferred) ? preferred :
+        available.find(ip => !Object.values(assigned).includes(ip)) || '';
+      assigned[p.id] = field.value;
+      field.onchange = () => { assigned[p.id] = field.value; checkRoutes(); };
+      row.append(field);
+      routes.append(row);
+    }
+    aliasHelp.hidden = enabled || !networks.length;
+    checkRoutes(error);
+    checkAlias();
+  }
+  document.addEventListener('printer-list', event => {
+    const next = event.detail.printers;
+    const changed = printers.length !== next.length || printers.some((p, i) =>
+      p.id !== next[i].id || p.name !== next[i].name);
+    printers = next;
+    if (changed) renderRoutes();
+  });
+  window.wifiStatus = ({host, client, addresses, networks: active, error, stopped}) => {
     if (stopped) {
       document.querySelector('#feedback').textContent = 'Printer stopped. Quit and reopen Printer Simulator.';
       document.querySelector('#feedback').className = 'error';
-      for (const button of document.querySelectorAll('#tests button, #wifi-open')) button.disabled = true;
+      for (const button of document.querySelectorAll('#tests button, #wifi-open, #manage-printers')) button.disabled = true;
       dialog.close();
       return;
     }
-    enabled = !!host;
-    document.querySelector('#wifi-panel').classList.toggle('enabled',enabled);
+    if (host !== undefined) enabled = !!host;
+    if (active) networks = active;
+    if (enabled && addresses) assigned = addresses;
+    document.querySelector('#wifi-panel').classList.toggle('enabled', enabled);
     document.querySelector('#wifi-indicator').textContent = enabled ? 'On' : 'Off';
-    document.querySelector('#wifi-ip').textContent = host || addresses.join(', ') || 'No private network';
-    document.querySelector('#wifi-address').textContent = enabled ? host + ' · TCP 9100' : '';
+    document.querySelector('#wifi-address').textContent = enabled
+      ? (printers.length > 1 ? printers.length + ' printers' : Object.values(assigned)[0]) + ' · TCP 9100' : '';
     submit.textContent = enabled ? 'Stop sharing' : 'Start sharing';
-    submit.classList.toggle('stop',enabled);
-    submit.disabled = !enabled && !addresses.length;
+    submit.classList.toggle('stop', enabled);
     peer.disabled = enabled;
-    if (enabled) peer.value = client;
-    message.classList.toggle('error',!!error);
-    message.textContent = error || (enabled
-      ? 'Add this Mac’s printer IP and port on the sending device. Prints appear in this window.'
-      : 'The viewer stays on this Mac. Sharing turns off when you quit the app.');
+    if (enabled && client) peer.value = client;
+    renderRoutes(error);
     if (error && !enabled) {
       if (dialog.open) peer.focus();
       else document.querySelector('#wifi-address').textContent = error;
@@ -111,11 +205,11 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelector('#wifi-form').onsubmit = e => {
     e.preventDefault();
     submit.disabled = true;
-    send(enabled ? 'disable' : peer.value.trim());
+    send(enabled ? 'disable' : JSON.stringify({client: peer.value.trim(), addresses: assigned}));
   };
   window.printerMenu = name => {
     if (document.querySelector('dialog[open]')) return;
-    const selector = { compose: '#compose', wifi: '#wifi-open', receipt: '[data-test=receipt]',
+    const selector = { printers: '#manage-printers', compose: '#compose', wifi: '#wifi-open', receipt: '[data-test=receipt]',
       label: '[data-test=label]', replay: '#replay', logs: '#toggle-logs' }[name];
     if (selector) document.querySelector(selector).click();
   };

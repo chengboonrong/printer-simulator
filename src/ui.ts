@@ -1,4 +1,5 @@
 import { LIVE_VIEW_CSS, LIVE_VIEW_HTML } from './live-view.ts';
+import { PRINTER_CSS, PRINTER_DIALOG, PRINTER_SCRIPT } from './printer-controls.ts';
 import { COMPOSER_BUTTON, COMPOSER_CSS, COMPOSER_HTML, COMPOSER_SCRIPT } from './composer.ts';
 
 export const UI_HTML = /* html */ `<!DOCTYPE html>
@@ -116,12 +117,13 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   }
   ${LIVE_VIEW_CSS}
   ${COMPOSER_CSS}
+  ${PRINTER_CSS}
 </style>
 </head>
 <body>
 <aside>
   <header id="printer" title="Printer settings" role="button" tabindex="0" aria-controls="settings" aria-expanded="false">
-    <h1>TM-L100 simulator <span class="gear">⚙ ▾</span></h1>
+    <h1><span id="active-printer">TM-L100 simulator</span> <span class="gear">⚙ ▾</span></h1>
     <div class="meta" id="meta">…</div>
   </header>
   <div id="settings">
@@ -157,6 +159,7 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   <footer><button id="clear">Clear jobs</button><button id="toggle-logs">Logs</button></footer>
 </aside>
 ${LIVE_VIEW_HTML}
+${PRINTER_DIALOG}
 ${COMPOSER_HTML}
 <script>
 const BASE_PX = 13.3; // 48 columns of Font A
@@ -193,21 +196,29 @@ function renderSettings() {
 }
 
 async function updateState(patch) {
-  const res = await fetch('/api/printer/state', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
-  if (res.ok) { printer.state = await res.json(); renderMeta(); renderSettings(); }
+  const id = activeId;
+  const res = await fetch(endpoint('/api/printer/state'), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+  if (!res.ok) return;
+  const state = await res.json();
+  if (activeId === id) { printer.state = state; renderMeta(); renderSettings(); }
+}
+
+function machineState(s) {
+  return !s?.connected ? 'disconnected' : s.paper === 'empty' ? 'empty'
+    : (!s.online || s.coverOpen) ? 'fault' : s.paper === 'near-end' ? 'low' : 'ok';
 }
 
 function renderMeta() {
-  const s = printer.state;
-  machine.dataset.state = !s?.connected ? 'disconnected' : s.paper === 'empty' ? 'empty'
-    : (!s.online || s.coverOpen) ? 'fault' : s.paper === 'near-end' ? 'low' : 'ok';
-  const ip = printer.sampleSource === 'Mac' ? '127.0.0.1' : printer.target;
+  machine.dataset.state = machineState(printer.state);
+  const ip = printer.wifiIp || (printer.sampleSource === 'Mac' ? printer.localIp : printer.target);
+  const ports = printer.wifiIp ? 'TCP 9100 · UDP 3289' : 'TCP ' + printer.tcpPort + ' · UDP ' + printer.udpPort;
   document.getElementById('meta').innerHTML =
     '<span class="dot ' + (printer.connections ? 'on' : '') + '"></span>' + (printer.connections ? 'connected' : 'idle') + statusBadge(printer.state) +
-    '<br>' + (ip === '127.0.0.1' ? 'Local IP' : 'Printer IP') +
-    ' &nbsp; <strong>' + esc(ip || '') + '</strong><br>TCP ' + printer.tcpPort + ' · UDP ' + printer.udpPort;
+    '<br>' + (ip ? ((printer.wifiIp ? 'Wi-Fi IP' : ip.startsWith('127.') ? 'Local IP' : 'Printer IP') +
+      ' &nbsp; <strong>' + esc(ip) + '</strong><br>' + ports) : 'Local samples only');
   document.getElementById('tests').hidden = !printer.sampleSource;
-  document.getElementById('source').textContent = printer.sampleSource === 'Android' ? 'Send from Android' : 'Send from this Mac';
+  document.getElementById('source').textContent = printer.sampleSource === 'Android' ? 'Send from Android' :
+    machine.hidden ? 'Send to ' + document.getElementById('active-printer').textContent : 'Send from this Mac';
   if (!selected) emptyTray();
 }
 
@@ -215,19 +226,22 @@ const feedback = document.getElementById('feedback');
 const testButtons = document.querySelectorAll('#tests button');
 for (const button of document.querySelectorAll('[data-test]')) button.onclick = () => sendPrint(button.dataset.test);
 async function sendPrint(sample, custom) {
+  const id = activeId;
   for (const b of testButtons) b.disabled = true;
   feedback.className = '';
   feedback.textContent = 'Sending ' + sample + '…';
   try {
     const response = custom
-      ? await fetch('/api/test/custom?' + new URLSearchParams({ kind: sample, width: custom.width, height: custom.height }), {
+      ? await fetch(endpoint('/api/test/custom?' + new URLSearchParams({ kind: sample, width: custom.width, height: custom.height })), {
           method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: custom.dots,
         })
-      : await fetch('/api/test/' + sample, { method: 'POST' });
+      : await fetch(endpoint('/api/test/' + sample), { method: 'POST' });
     const result = await response.json();
+    if (id !== activeId) return;
     if (!response.ok) throw new Error(result.error);
     feedback.textContent = (sample === 'label' ? 'Label' : 'Receipt') + ' acknowledged by the simulator.';
   } catch (e) {
+    if (id !== activeId) return;
     feedback.className = 'error';
     feedback.textContent = e.message;
   } finally {
@@ -258,7 +272,7 @@ function renderList() {
     el.className = 'item' + (selected === r.id ? ' active' : '');
     el.setAttribute('aria-pressed', String(selected === r.id));
     el.innerHTML = '<div class="t">' + new Date(r.receivedAt).toLocaleTimeString() + ' · ' + esc(r.peer) + ' · ' + r.bytes + 'B</div><div class="p">' + esc(preview(r)) + '</div>';
-    el.onclick = () => { waiting.length = 0; show(r); };
+    el.onclick = () => { setOverview(false); waiting.length = 0; show(r); };
     list.appendChild(el);
     if (focusId === r.id) el.focus({ preventScroll: true });
   }
@@ -315,7 +329,7 @@ function updateGuide() {
 
 function fitPaper() {
   const paper = outlet.querySelector('.paper');
-  if (!paper) return;
+  if (!paper || !outlet.clientWidth) return;
   const zoom = Math.min(1, (outlet.clientWidth * 0.86) / paper.offsetWidth);
   paper.style.zoom = zoom;
   // Anchor line baselines to the same pixel grid as the unanimated preview.
@@ -324,7 +338,7 @@ function fitPaper() {
 }
 new ResizeObserver(fitPaper).observe(main);
 
-function renderReceipt(r) {
+function createPaper(r) {
   const paper = document.createElement('div');
   paper.className = 'paper';
   const images = r.blocks.filter(b => b.type === 'image');
@@ -352,6 +366,11 @@ function renderReceipt(r) {
     paper.appendChild(w);
   }
   paper.classList.toggle('separated', r.blocks.at(-1)?.type === 'cut');
+  return paper;
+}
+
+function renderReceipt(r) {
+  const paper = createPaper(r);
   outlet.replaceChildren(paper);
   if (r.lfc) updateGuide();
   fitPaper();
@@ -371,7 +390,7 @@ function setPhase(phase) {
   status.textContent = !signal.classList.contains('live') ? 'Reconnecting…' :
     label + (waiting.length ? ' · ' + waiting.length + ' queued' : '');
   status.classList.toggle('busy', !!motion);
-  replay.disabled = !selected || !Number(speed.value);
+  replay.disabled = machine.hidden || !selected || !Number(speed.value);
   replay.classList.toggle('playing', !!motion);
   replay.querySelector('span').textContent = motion ? 'Skip' : 'Replay';
   replay.title = motion ? 'Finish this animation' : 'Watch again without sending a print job';
@@ -445,9 +464,9 @@ function show(r, animate = false) {
   document.getElementById('guide').hidden = !r?.lfc;
   if (!r) return emptyTray();
   const paper = renderReceipt(r);
-  const play = animate && Number(speed.value) && !document.hidden;
+  const play = !machine.hidden && animate && Number(speed.value) && !document.hidden;
   // Long jobs grow up out of the slot. History opens at the first line instead.
-  main.scrollTop = play ? main.scrollHeight : 0;
+  if (!machine.hidden) main.scrollTop = play ? main.scrollHeight : 0;
   if (play) animatePrint(paper);
 }
 
@@ -481,9 +500,12 @@ reduceMotion.onchange = () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) catchUp(); });
 
 async function load() {
+  const id = activeId;
   const previous = receipts;
-  const [info, history] = await Promise.all(['/api/printer', '/api/receipts'].map(url => fetch(url).then(r => r.json())));
+  const [info, history, group] = await Promise.all(['/api/printer', '/api/receipts', '/api/printers'].map(url => fetch(endpoint(url)).then(r => r.json())));
+  if (id !== activeId || !info.state) return;
   printer = info;
+  updatePrinters(group);
   renderMeta(); renderSettings();
   // Do not overwrite live jobs or resurrect cleared jobs if the snapshot arrives late.
   if (previous !== receipts) return;
@@ -507,15 +529,8 @@ document.getElementById('s-online').onchange = (e) => updateState({ online: e.ta
 document.getElementById('s-cover').onchange = (e) => updateState({ coverOpen: e.target.checked });
 for (const b of document.querySelectorAll('#s-paper button')) b.onclick = () => updateState({ paper: b.dataset.v });
 
-const events = new EventSource('/api/events');
 const signal = document.getElementById('signal');
-events.onopen = () => { signal.classList.add('live'); setPhase(machine.dataset.phase); load(); };
-events.onerror = () => { signal.classList.remove('live'); setPhase(machine.dataset.phase); };
-events.addEventListener('receipt', e => receive(JSON.parse(e.data)));
-events.addEventListener('connection', (e) => { printer.connections = JSON.parse(e.data).connections; renderMeta(); });
-events.addEventListener('state', (e) => { printer.state = JSON.parse(e.data); renderMeta(); renderSettings(); });
-events.addEventListener('cleared', () => { receipts = []; waiting.length = 0; feedback.textContent = ''; show(null); });
-document.getElementById('clear').onclick = () => fetch('/api/receipts', { method: 'DELETE' });
+document.getElementById('clear').onclick = () => fetch(endpoint('/api/receipts'), { method: 'DELETE' });
 
 const logsEl = document.getElementById('logs'), logsBtn = document.getElementById('toggle-logs');
 function appendLog(line) {
@@ -528,11 +543,14 @@ logsBtn.onclick = async () => {
   const open = logsEl.classList.toggle('open');
   logsBtn.classList.toggle('on', open);
   if (open && !logsEl.textContent) {
-    (await (await fetch('/api/logs')).json()).forEach(appendLog);
+    const id = activeId;
+    const lines = await (await fetch(endpoint('/api/logs'))).json();
+    if (activeId !== id) return;
+    lines.forEach(appendLog);
     logsEl.scrollTop = logsEl.scrollHeight;
   }
 };
-events.addEventListener('log', (e) => { if (logsEl.textContent) appendLog(JSON.parse(e.data)); });
+${PRINTER_SCRIPT}
 </script>
 </body>
 </html>

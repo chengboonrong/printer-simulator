@@ -121,3 +121,18 @@ test('desktop starts private, rejects an invalid peer and stops on parent exit',
   assert.deepEqual(await exited, [0, null]);
   await assert.rejects(print(tcp), {code: 'ECONNREFUSED'});
 });
+
+test('sharing stops if an alias vanishes or moves to a different network', async () => {
+  const { canShare } = await import('../src/network.ts');
+  const main = {name:'en0', address:'192.168.3.7', netmask:'255.255.255.0'};
+  const alias = {name:'en0', address:'192.168.3.8', netmask:'255.255.255.255'};
+  const shares = {'1': main.address, '2': alias.address};
+  const allowed = (networks, peer = '192.168.3.5') => canShare(main.address, peer, shares, networks);
+  assert.equal(allowed([main, alias]), true);
+  assert.equal(allowed([main]), false);
+  assert.equal(allowed([main, {...alias, name:'en1'}]), false);
+  assert.equal(allowed([main, alias], alias.address), false);
+  assert.equal(allowed([main, alias], '192.168.3.255'), false);
+  assert.equal(allowed([main, alias], '192.168.4.5'), false);
+  assert.equal(canShare(main.address,'192.168.3.5',{'1':'0.0.0.0'},[main]), false);
+});

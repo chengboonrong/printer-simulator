@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Printer Simulator — Test ESC/POS receipts and labels on macOS</title>
-  <meta name="description" content="Turn your Mac into a virtual TM-L100. Test ESC/POS receipts, labels, paper widths and printer errors on localhost or Wi-Fi.">
+  <meta name="description" content="Test ESC/POS receipts and TM-L100 labels on your Mac. Simulate multiple printers with separate IP addresses on TCP 9100, locally or over Wi-Fi.">
   <meta name="theme-color" content="#121517">
   <link rel="icon" href="media/icon.png">
   <link rel="canonical" href="https://chengboonrong.github.io/printer-simulator/">
@@ -41,12 +41,12 @@
     <section class="wrap hero" aria-labelledby="promise">
       <div class="intro">
         <h1 id="promise">Your Mac is<br><span>the printer.</span></h1>
-        <p>Send ESC/POS jobs to a virtual TM‑L100. Watch receipts and labels feed and cut, then see how your app handles an empty roll.</p>
+        <p>Send ESC/POS jobs to virtual TM‑L100 printers. Watch receipts and labels feed and cut, then see how your app handles an empty roll.</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+          <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
           <a class="button secondary" id="watch" href="#film"><svg aria-hidden="true"><use href="#play"/></svg>Watch intro <span>0:23</span></a>
         </div>
-        <p class="fine">macOS 13.5+ · Apple silicon &amp; Intel · <a href="#setup">Install notes</a></p>
+        <p class="fine">macOS 13.5+ · Apple silicon &amp; Intel · <a href="#setup">Notarized by Apple</a></p>
       </div>
       <div class="demo" role="group" aria-label="Interactive print preview">
         <div class="machine" data-kind="receipt">
@@ -103,6 +103,18 @@
       <p id="synopsis">Watch the bakery receipt turn into a packing label. Check the width, simulate an empty roll, then restore the paper and retry.</p>
     </section>
 
+    <section class="wrap split compose" aria-labelledby="printers">
+      <div>
+        <p class="eyebrow">Multiple printers</p>
+        <h2 id="printers">One order, three printers.</h2>
+        <p>Send the receipt to the counter, a ticket to the kitchen and a label to packing. Give each station its own IP on TCP port 9100 and watch all three print together.</p>
+        <a class="under" href="https://github.com/chengboonrong/printer-simulator#multiple-printers">Set up printer IPs <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <a class="editor" href="media/printers.png" aria-label="View the full-size three-printer example">
+        <img loading="lazy" src="media/printers.png" width="1978" height="938" alt="Counter, Kitchen and Packing show different prints for order 027. Each station has a separate IP address on port 9100.">
+      </a>
+    </section>
+
     <section class="wrap split compose" aria-labelledby="custom">
       <div>
         <p class="eyebrow">Custom print</p>
@@ -123,8 +135,8 @@
           <div>
             <h3>Use the Mac app</h3>
             <p>Unzip the download, move Printer Simulator to Applications and open it. Select <strong>Print receipt</strong> or <strong>Print label</strong>.</p>
-            <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
-            <p class="fine">v1.0.0 · Ad-hoc signed, without Apple notarization. macOS may block the first launch. <a href="https://github.com/chengboonrong/printer-simulator/releases/tag/v1.0.0">Release notes and checksum</a></p>
+            <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+            <p class="fine">v1.1.0 · Signed with Developer ID and notarized by Apple. <a href="https://github.com/chengboonrong/printer-simulator/releases/tag/v1.1.0">Release notes and checksum</a></p>
           </div>
           <div>
             <h3>Run from source</h3>

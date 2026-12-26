@@ -1,8 +1,8 @@
 # Printer Simulator
 
-**Test ESC/POS receipts and TM-L100 labels on your Mac.** Connect your point-of-sale app to a local TCP port, send a print job and watch the paper feed and cut. Check whether the quantity fits on a narrow label or what happens when the roll runs out.
+**Test ESC/POS receipts and TM-L100 labels on your Mac.** Send one order to the counter, kitchen and packing station. Give each printer its own IP on TCP port 9100, watch the paper feed and cut, and see how your point-of-sale app handles an empty roll.
 
-[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/Printer-Simulator-macOS-universal.zip)
+[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip) · [Set up multiple printers](#multiple-printers)
 
 [![Watch the introduction. A virtual TM-L100 prints a receipt and a matching label for North Pier Bakery order 027.](docs/media/intro-cover.jpg)](https://chengboonrong.github.io/printer-simulator/#film)
 
@@ -14,11 +14,11 @@ The website runs a self-contained preview. The Mac app and local browser viewer 
 
 ### Mac app
 
-1. Download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/latest) for **macOS 13.5 or later** on Apple silicon or Intel. Unzip it and move **Printer Simulator.app** to Applications.
+1. Download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/Printer-Simulator-macOS-universal.zip) for **macOS 13.5 or later** on Apple silicon or Intel. Unzip it and move **Printer Simulator.app** to Applications.
 2. Open the app and click **Print receipt**. Look for order **027**, a total of **RM 20.00** and a cut.
 3. Click **Print label**. The same order should show **Olive roll × 2**. Both jobs appear in history.
 
-The app includes its own runtime. It is ad-hoc signed and has no Apple notarization, so macOS may block the first launch. Check the [release checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/SHA256SUMS.txt) or run the source below.
+The **v1.1.0** download includes its runtime, a Developer ID signature and a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.1.0/SHA256SUMS.txt).
 
 ### Browser viewer
 
@@ -31,6 +31,23 @@ node src/start.mjs
 ```
 
 On macOS the viewer opens automatically. You can also double-click [Start TM-L100.command](Start%20TM-L100.command) in Finder. For a manual launch, run `node src/start.mjs --no-open` and open the URL it prints, usually `http://127.0.0.1:18100/`. Keep Terminal open and press **Control-C** to stop.
+
+## Multiple printers
+
+Open **Printers** in the live viewer or **Printer → Manage Printers…** in the Mac app. Start with **Counter**, then enter **Kitchen** and click **Add printer**. Repeat for **Packing**. You can try the samples immediately, without changing any network settings.
+
+[![Three TM-L100 simulators show the receipt, kitchen ticket and label for order 027. Each has a different IP on port 9100.](docs/media/printers.png)](docs/media/printers.png)
+
+Select a printer tab to send a sample, inspect its history or change its paper and cover settings. Select **All printers** to watch the latest job at each station. Try setting Kitchen to **Paper → Empty** and printing a label at Packing. Only Kitchen should report an error.
+
+Each session supports up to 12 TM-L100 simulators with separate identities, state, logs and jobs. Quitting clears the session. To send jobs from your own POS, choose the setup that matches where it runs.
+
+| POS location | How to connect |
+| --- | --- |
+| Phone, tablet or another computer | Open [Wi-Fi printing](#wi-fi-printing). Choose a different IP on the Mac for each printer. Use TCP **9100** for all of them. |
+| This Mac | Use `127.0.0.1` for Counter. When adding a printer, expand **Connect a POS on this Mac** and assign another loopback address, such as `127.0.0.2`. Use TCP **9100** for each. |
+
+On macOS, additional loopback addresses may need to be assigned to `lo0` first. The dialog shows the Terminal commands to add and remove the address. Only remove an address you added. If another simulator holds `127.0.0.1:9100`, quit it before launching this one to keep Counter on port 9100.
 
 ## Send a job from your app
 
@@ -91,12 +108,23 @@ Custom jobs use local fonts and submit a raster over the same print socket as th
 
 ## Wi-Fi printing
 
-Use a trusted private network. Sharing starts off. The viewer stays on the Mac, and the network printer accepts one sending IPv4 address at a time.
+Sharing starts off. The viewer stays on the Mac. All shared printers accept jobs from the same single sending IPv4 address.
 
-1. Join the Mac and the sending device to the same local network. Find the **phone or tablet's Wi-Fi IPv4 address**.
-2. In the Mac app, select **Wi-Fi printing** or press **⌘,**. Enter the **sending device's address**, then select **Start sharing**.
-3. In the sending app, add a raw TCP ESC/POS printer. Enter **Printer IP on this Mac** from the dialog and port **9100**. Send a job from that device and check its address in the Mac history.
-4. Choose **Stop sharing** when finished. The sample buttons in the Mac app always print locally.
+1. Join the Mac and sending device to the same trusted private network. [Add the printers](#multiple-printers) you want to test.
+2. In the Mac app, open **Wi-Fi printing** or press **⌘,**. Enter the **sending device's Wi-Fi IPv4 address** in the first field.
+3. Choose a different **Mac IP** for each printer. You can use the Mac's existing Wi-Fi address for the first printer. For additional addresses, follow the instructions below.
+4. Click **Start sharing**. On the sending device, add one raw TCP ESC/POS printer per Mac IP. Set every port to **9100**. Send a test job to each station and check **All printers**.
+5. Select **Stop sharing** before changing printers or removing addresses. Sharing also stops when you quit or the Mac loses a required address. The sample buttons always print locally.
+
+<img src="docs/media/printer-ips.png" width="476" alt="Example Wi-Fi settings showing one sending device and three separate printer IP addresses on TCP 9100.">
+
+The example uses a test network. Choose addresses from your own network.
+
+### Add an address for another printer
+
+Reserve an unused address on the Mac's subnet for each extra printer, or ask your network administrator to exclude it from the router's DHCP pool. Never reuse another device's IP. In **Wi-Fi printing → Set up another IP address**, enter a reserved address. Review and run the displayed add command in Terminal, then click **Refresh addresses**. Repeat for each extra printer.
+
+The app only shows the commands. Adding a temporary IP alias requires administrator privileges in Terminal. After testing, stop sharing and run the matching remove command for each alias you added. Stopping the simulator leaves the Mac's IP configuration alone.
 
 If nothing arrives, recheck both addresses, macOS local network permissions and guest-network isolation. Discovery varies by client. Prefer manual IP entry. The listener uses an IP filter and raw TCP. Keep it off public networks and use synthetic orders.
 
@@ -126,10 +154,12 @@ This independent project implements a subset of ESC/POS with selected Epson TM-L
 The [TypeScript engine](src/) parses jobs and serves the viewer. The [Rust desktop app](desktop/) manages the window, WebKit, sharing and the bundled Node.js process.
 
 ```sh
-node --test tm-l100.test.mjs desktop/engine.test.mjs
+node --test tm-l100.test.mjs printers.test.mjs desktop/engine.test.mjs
 ```
 
-The optional browser test checks the feed, cut, replay, queue and custom raster round trip. Use a Python environment with Playwright and Chromium installed.
+The separate-IP socket tests run on Linux with loopback addresses `127.0.0.2` through `127.0.0.4` available. On macOS, set `TEST_PRINTER_ALIASES=1` only if you have assigned those addresses to `lo0` and their printer ports are free.
+
+The optional browser test checks the feed, cut, replay, custom raster round trip, printer selection and Wi-Fi mapping. Use a Python environment with Playwright and Chromium installed.
 
 ```sh
 python3 -m pip install playwright
@@ -144,6 +174,8 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo test --locked --manifest-path desktop/Cargo.toml
 ./desktop/build.sh
 ```
+
+The build strips TypeScript types before packaging so the bundled engine can run with `--jitless` under the hardened runtime. Local builds use an ad hoc signature by default. Set `DEVELOPER_ID_APPLICATION` to your signing identity to sign both executables for distribution. [Apple notarization and stapling](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/) are separate release steps.
 
 Run `swift samples/generate.swift` on macOS to regenerate both sample streams. The [landing page](docs/) and [film source](film/) are independent of the print engine.
 

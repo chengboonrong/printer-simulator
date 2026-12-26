@@ -38,9 +38,9 @@ function customStream({ kind, width, dots }: CustomPrint): Buffer {
 }
 
 // The test stream goes through the print socket, exactly like an external print client.
-function fromMac(port: number, data: Buffer): Promise<Buffer> {
+function fromMac(host: string, port: number, data: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const socket = createConnection({ host: '127.0.0.1', port });
+    const socket = createConnection({ host, port, localAddress: '127.0.0.1' });
     const chunks: Buffer[] = [];
     socket.setTimeout(4000, () => socket.destroy(new Error('Printer timeout')));
     socket.on('error', reject);
@@ -65,7 +65,7 @@ function fromAndroid(serial: string, address: string, port: number, data: Buffer
 
 export function sampleSender(emulator: PrinterEmulator, host: string, serial?: string): SampleSender | undefined {
   // An IP-only session is for a separate client. Never substitute a local print.
-  if (!serial && host !== '127.0.0.1') return;
+  if (!serial && !host.startsWith('127.')) return;
   let busy = false;
   return {
     source: serial ? 'Android' : 'Mac',
@@ -81,7 +81,7 @@ export function sampleSender(emulator: PrinterEmulator, host: string, serial?: s
           : customStream(sample);
         const reply = serial
           ? await fromAndroid(serial, emulator.target, emulator.tcpPort, data)
-          : await fromMac(emulator.tcpPort, data);
+          : await fromMac(host, emulator.tcpPort, data);
         const echo = Buffer.from([0x37, 0x22, ...data.subarray(-4), 0]);
         if (!reply.subarray(-echo.length).equals(echo)) {
           throw new Error('No matching acknowledgement. Check the job list before sending again.');

@@ -1,4 +1,5 @@
 import os from 'node:os';
+import { isIPv4 } from 'node:net';
 import { ipv4ToInt } from './printer.ts';
 
 export interface LocalInterface {
@@ -15,6 +16,23 @@ export function listIPv4Interfaces(): LocalInterface[] {
     }
   }
   return result;
+}
+
+// A /32 alias inherits the main interface's LAN for peer validation.
+export function canShare(host: string, client: string, addresses: Record<string, string>,
+                         networks = listIPv4Interfaces()): boolean {
+  const privateIP = (ip: string) => isIPv4(ip) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+  const route = networks.find(i => i.address === host && /^en\d+$/.test(i.name));
+  if (!route || !privateIP(host) || networks.some(i => i.address === client)) return false;
+  const mask = ipv4ToInt(route.netmask);
+  function onLink(ip: string) {
+    if (!privateIP(ip)) return false;
+    const addr = ipv4ToInt(ip);
+    const id = addr & ~mask;
+    return mask !== 0 && ((ipv4ToInt(host) ^ addr) & mask) === 0 && id !== 0 && id !== ~mask;
+  }
+  return onLink(client) && Object.values(addresses).every(ip =>
+    onLink(ip) && networks.some(i => i.name === route.name && i.address === ip));
 }
 
 /**

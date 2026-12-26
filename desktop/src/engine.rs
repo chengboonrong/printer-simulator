@@ -23,6 +23,7 @@ impl Engine {
             .and_then(|p| p.parent())
             .ok_or("App bundle missing")?;
         let process = Command::new(bundle.join("Helpers/PrinterEngine"))
+            .arg("--jitless")
             .arg("desktop/engine.mjs")
             .current_dir(bundle.join("Resources"))
             .env_remove("NODE_OPTIONS")

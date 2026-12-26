@@ -1,27 +1,17 @@
 import http from 'node:http';
-import { MAX_ROWS, PRINT_WIDTHS, type CustomPrint, type PrintJob, type SampleSender } from './samples.ts';
-import type { PrinterEmulator, Receipt } from './emulator.ts';
+import { MAX_ROWS, PRINT_WIDTHS, type CustomPrint, type PrintJob } from './samples.ts';
+import { PrinterConflict, type Printers } from './printers.ts';
 import { formatMac, parseStateUpdate } from './printer.ts';
 import { UI_HTML } from './ui.ts';
 
-export interface HttpServerOptions {
-  samples?: SampleSender;
-  /** Recent log lines, served by /api/logs. */
-  logs: string[];
-  /** Registers a callback for new log lines, pushed to viewers as `log` events. */
-  onLog: (listener: (line: string) => void) => void;
-}
-
-export function createHttpServer(emulator: PrinterEmulator, port: number, opts: HttpServerOptions): Promise<http.Server> {
-  const streams = new Set<http.ServerResponse>();
-  const broadcast = (event: string, data: unknown) => {
+export function createHttpServer(printers: Printers, port: number): Promise<http.Server> {
+  const streams = new Map<http.ServerResponse, string>();
+  const broadcast = (id: string | null, event: string, data: unknown) => {
     const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of streams) res.write(msg);
+    for (const [res, selected] of streams) if (!id || selected === id) res.write(msg);
   };
-  emulator.on('receipt', (r: Receipt) => broadcast('receipt', r));
-  emulator.on('connection', (c) => broadcast('connection', { ...c, connections: emulator.owners.connectionCount }));
-  emulator.on('state', (state) => broadcast('state', state));
-  opts.onLog((line) => broadcast('log', line));
+  printers.on('event', broadcast);
+  printers.on('changed', () => broadcast(null, 'printers', printers.list()));
 
   const json = (res: http.ServerResponse, data: unknown, status = 200) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -40,12 +30,27 @@ export function createHttpServer(emulator: PrinterEmulator, port: number, opts: 
     const url = URL.parse(req.url ?? '/', 'http://localhost');
     if (!url) { res.writeHead(400); res.end(); return; }
     const method = req.method ?? 'GET';
+    const current = printers.get(url.searchParams.get('printer') ?? '1');
+    if (!current) return json(res, {error: 'Printer not found.'}, 404);
+    if (url.pathname === '/api/printers') {
+      const fail = (error: Error) => json(res, {error: error.message}, error instanceof PrinterConflict ? 409 : 400);
+      if (method === 'GET') return json(res, printers.list());
+      if (method === 'DELETE') {
+        return printers.remove(current).then(() => json(res, {ok: true})).catch(fail);
+      }
+      if (method !== 'POST' && method !== 'PATCH') return json(res, {error: 'Unknown operation.'}, 405);
+      return readBody(req, 1024).then(bytes => JSON.parse(bytes.toString('utf8')))
+        .then(body => printers.save(body, method === 'PATCH' ? current : undefined))
+        .then(entry => json(res, printers.summary(entry), method === 'POST' ? 201 : 200))
+        .catch(fail);
+    }
+    const {emulator, samples} = current;
     if (method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(UI_HTML);
-    } else if (method === 'POST' && opts.samples &&
+    } else if (method === 'POST' && samples &&
                ['/api/test/receipt', '/api/test/label', '/api/test/custom'].includes(url.pathname)) {
-      const sender = opts.samples;
+      const sender = samples;
       const print = (job: PrintJob) => sender.print(job)
         .then(() => json(res, { ok: true }))
         .catch((e) => json(res, { error: e.message }, 409));
@@ -60,9 +65,9 @@ export function createHttpServer(emulator: PrinterEmulator, port: number, opts: 
     } else if (method === 'GET' && url.pathname === '/api/printer') {
       const id = emulator.identity;
       json(res, {
-        model: id.model,
+        ...printers.summary(current),
         target: emulator.target,
-        sampleSource: opts.samples?.source ?? null,
+        sampleSource: samples?.source ?? null,
         tcpPort: emulator.tcpPort,
         udpPort: emulator.udpPort,
         serialNumber: id.serialNumber,
@@ -81,7 +86,7 @@ export function createHttpServer(emulator: PrinterEmulator, port: number, opts: 
         })
         .catch(() => json(res, { error: 'Invalid JSON body' }, 400));
     } else if (method === 'GET' && url.pathname === '/api/logs') {
-      json(res, opts.logs);
+      json(res, current.logs);
     } else if (method === 'GET' && url.pathname === '/api/receipts') {
       json(res, emulator.receipts);
     } else if (method === 'GET' && url.pathname === '/api/receipts/last') {
@@ -89,13 +94,12 @@ export function createHttpServer(emulator: PrinterEmulator, port: number, opts: 
       if (last) json(res, last);
       else json(res, null, 404);
     } else if (method === 'DELETE' && url.pathname === '/api/receipts') {
-      emulator.clear();
-      broadcast('cleared', {});
+      printers.clear(current);
       json(res, { ok: true });
     } else if (method === 'GET' && url.pathname === '/api/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(': connected\n\n');
-      streams.add(res);
+      streams.set(res, current.id);
       req.on('close', () => streams.delete(res));
     } else {
       json(res, { error: 'Not found' }, 404);

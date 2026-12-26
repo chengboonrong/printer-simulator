@@ -56,7 +56,7 @@ export const LIVE_VIEW_CSS = /* css */ `
   .slot::after { content: ""; position: absolute; inset: 0;
     background: linear-gradient(#000c, transparent 32%, #0008 57%, #000 85%),
       linear-gradient(90deg, transparent 2%, #08090b 2% 2.6%, transparent 2.6% 97.4%, #08090b 97.4% 98%, transparent 98%); }
-  #blade { position: absolute; z-index: 2; left: 6%; right: 6%; top: calc(var(--lip) + 1px);
+  .cutter { position: absolute; z-index: 2; left: 6%; right: 6%; top: calc(var(--lip) + 1px);
     height: 10px; border-radius: 1px 1px 4px 4px; background: linear-gradient(#8b9094, #373a3f 18%, #151619 62%, #08090a);
     box-shadow: 0 1px 2px #000a; }
   .face { position: absolute; left: 6%; right: 6%; top: 48%; bottom: 26%; display: flex; align-items: center;
@@ -67,13 +67,13 @@ export const LIVE_VIEW_CSS = /* css */ `
   .indicators span { display: flex; align-items: center; gap: .85cqi; }
   .indicators span::before { content: ""; display: block; width: clamp(5px, 1cqi, 7px); aspect-ratio: 1;
     background: #1b1c1e; border-radius: 50%; box-shadow: inset 0 1px 2px #07080a, 0 1px 1px #727578; }
-  #machine:not([data-state="disconnected"]) .power::before,
-  #machine[data-phase="feed"] .activity::before, #machine[data-phase="cut"] .activity::before {
+  .device:not([data-state="disconnected"]) .power::before,
+  .device[data-phase="feed"] .activity::before, .device[data-phase="cut"] .activity::before {
     background: #9dfacd; box-shadow: 0 0 4px #73f7b880, 0 0 9px #6affb24a, inset 0 1px 1px #d5fae3; }
-  #machine:is([data-state="empty"],[data-state="fault"]) .error::before {
+  .device:is([data-state="empty"],[data-state="fault"]) .error::before {
     background: #ff7d65; box-shadow: 0 0 6px #fa78528c; }
-  #machine[data-state="low"] .error::before { background: #ffd680; box-shadow: 0 0 6px #ffb95173; }
-  #machine[data-phase="feed"] .roller { animation: roll .08s linear infinite; }
+  .device[data-state="low"] .error::before { background: #ffd680; box-shadow: 0 0 6px #ffb95173; }
+  .device[data-phase="feed"] .roller { animation: roll .08s linear infinite; }
   @keyframes roll { to { transform: translateY(-6px); } }
 
   @media (max-width: 760px), (max-height: 550px) {
@@ -100,7 +100,7 @@ export const LIVE_VIEW_CSS = /* css */ `
     #main { padding-block: 2px 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #machine[data-phase="feed"] .roller { animation: none; }
+    .device[data-phase="feed"] .roller { animation: none; }
   }
 `;
 
@@ -110,6 +110,11 @@ export const LIVE_VIEW_HTML = /* html */ `
     <h2><span id="signal" aria-hidden="true"></span>Live viewer</h2>
     <span id="phase" role="status"></span>
     <div class="tools">
+      <button id="manage-printers" aria-label="Manage printers" title="Manage printers" aria-haspopup="dialog" hidden>
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M5 7V2h10v5M5 15H2V7h16v8h-3M5 12h10v6H5zM14 9.5h1.5"/>
+        </svg><span>Printers</span>
+      </button>
       <select id="speed" aria-label="Animation speed">
         <option value="0.5">0.5× speed</option>
         <option value="1" selected>1× speed</option>
@@ -125,12 +130,16 @@ export const LIVE_VIEW_HTML = /* html */ `
       </button>
     </div>
   </div>
+  <nav id="printer-tabs" aria-label="Select printer" hidden>
+    <button class="printer-tab" id="all-printers" aria-pressed="false">All printers</button>
+  </nav>
   <main id="main" aria-label="Printer output" tabindex="0">
-    <div id="machine" data-phase="idle" data-state="disconnected">
+    <div id="overview" hidden></div>
+    <div class="device" id="machine" data-phase="idle" data-state="disconnected">
       <div id="outlet"></div>
       <div class="chassis" aria-hidden="true">
         <div class="slot"><div class="roller"></div></div>
-        <div id="blade"></div>
+        <div class="cutter" id="blade"></div>
         <div class="face">
           <span>TM-L100</span>
           <div class="indicators"><span class="power">POWER</span><span class="activity">PRINT</span><span class="error">ERROR</span></div>

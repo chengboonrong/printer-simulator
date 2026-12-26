@@ -3,7 +3,7 @@ import json
 import socket
 import subprocess
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -131,6 +131,108 @@ def check_composer(page, url):
             assert [b['type'] for b in job['blocks']] == ['image', 'cut']
 
 
+def check_printers(page, url):
+    page.goto(url, wait_until='domcontentloaded')
+    page.select_option('#speed', '0')
+    expect(page.locator('#meta .badge')).to_have_text('ready')
+    page.click('#clear')
+    expect(page.locator('.item')).to_have_count(0)
+    page.click('[data-test=receipt]')
+    expect(page.locator('.paper')).to_contain_text('RM 20.00')
+    page.locator('#manage-printers').click(timeout=2500)
+    page.click('#loopback-help summary')
+    page.fill('#local-ip', '127.0.0.2')
+    expect(page.locator('#local-command')).to_contain_text('lo0 alias 127.0.0.2')
+    page.fill('#local-ip', '')
+    page.click('#loopback-help summary')
+    page.fill('#printer-name', 'Kitchen')
+    page.click('#save-printer')
+    expect(page.locator('#active-printer')).to_have_text('Kitchen')
+    expect(page.locator('.item')).to_have_count(0)
+    page.click('[data-test=label]')
+    expect(page.locator('#outlet canvas')).to_have_attribute('width', '416')
+    page.click('#printer')
+    page.click('[data-v=empty]')
+    expect(page.locator('#meta .badge')).to_contain_text('empty')
+    page.click('[data-printer="1"]')
+    expect(page.locator('#active-printer')).to_have_text('Counter')
+    expect(page.locator('#meta .badge')).to_have_text('ready')
+    expect(page.locator('#outlet')).to_contain_text('RM 20.00')
+    page.click('#clear')
+    expect(page.locator('.item')).to_have_count(0)
+    page.click('[data-printer="2"]')
+    expect(page.locator('#outlet canvas')).to_have_attribute('width', '416')
+    expect(page.locator('#meta .badge')).to_contain_text('empty')
+    page.click('#all-printers', timeout=2400)
+    expect(page.locator('[data-station]')).to_have_count(2)
+    expect(page.locator('[data-station="2"] canvas')).to_have_attribute('width', '416')
+    expect(page.locator('[data-station="1"] canvas')).to_have_count(0)
+    with urlopen(Request(url + '/api/test/receipt', method='POST'), timeout=3) as response:
+        assert json.load(response)['ok']
+    expect(page.locator('[data-station="1"]')).to_contain_text('RM 20.00')
+    expect(page.locator('[data-station="2"] canvas')).to_have_count(1)
+    page.click('[data-station="1"]')
+    expect(page.locator('#outlet')).to_contain_text('RM 20.00')
+
+
+def check_wifi(browser, url):
+    # Substitute the native message channel, without publishing network listeners.
+    page = browser.new_page(viewport={'width': 1150, 'height': 780})
+    page.add_init_script("""window.sent = [];
+        window.ipc = {postMessage: msg => window.sent.push(msg)};""")
+    page.add_init_script(path=HERE / 'desktop/window.js')
+    page.goto(url, wait_until='domcontentloaded')
+    expect(page.locator('#printer-tabs')).to_be_visible()
+    page.click('#wifi-open')
+    networks = [{'name': 'en0', 'address': '192.168.3.7', 'mask': 4294967040}]
+    page.evaluate('networks => window.wifiStatus({networks})', networks)
+    expect(page.locator('#wifi-submit')).to_be_disabled()
+    expect(page.locator('#wifi-message')).to_contain_text('1 more')
+    page.click('#alias-help summary')
+    page.fill('#alias-ip', '192.168.3.8')
+    expect(page.locator('#alias-command')).to_contain_text('en0 alias 192.168.3.8')
+    page.fill('#alias-ip', '192.168.3.255')
+    expect(page.locator('#alias-command')).not_to_contain_text('sudo')
+    page.click('#alias-help summary')
+    networks.append({'name': 'en0', 'address': '192.168.3.8', 'mask': 4294967295})
+    page.evaluate('networks => window.wifiStatus({networks})', networks)
+    page.fill('#wifi-peer', '192.168.3.5')
+    expect(page.locator('#wifi-routes select')).to_have_count(2)
+    page.select_option('[data-route="2"]', '192.168.3.7')
+    expect(page.locator('#wifi-submit')).to_be_disabled()
+    page.select_option('[data-route="2"]', '192.168.3.8')
+    page.click('#wifi-submit')
+    command = json.loads(page.evaluate('window.sent.at(-1)'))
+    assert command == {'client': '192.168.3.5', 'addresses': {'1': '192.168.3.7', '2': '192.168.3.8'}}
+    page.evaluate('s => window.wifiStatus(s)', {**command, 'host': '192.168.3.7', 'networks': networks})
+    expect(page.locator('[data-route="1"]')).to_be_disabled()
+    page.click('#wifi-submit')
+    assert page.evaluate('window.sent.at(-1)') == 'disable'
+    page.close()
+
+
+def check_remove_printer(page):
+    page.click('#manage-printers')
+    kitchen = page.locator('.managed-printer').filter(has_text='Kitchen')
+    kitchen.get_by_text('Rename').click()
+    page.fill('#printer-name', 'Packing')
+    page.click('#save-printer')
+    expect(page.locator('#active-printer')).to_have_text('Packing')
+    expect(page.locator('#outlet canvas')).to_have_attribute('width', '416')
+    page.click('#manage-printers')
+    packing = page.locator('.managed-printer').filter(has_text='Packing')
+    packing.get_by_text('Remove').click()
+    page.click('#cancel-remove')
+    expect(packing).to_be_visible()
+    packing.get_by_text('Remove').click()
+    page.click('#confirm-remove')
+    expect(packing).to_have_count(0)
+    page.click('#close-printers')
+    expect(page.locator('#printer-tabs')).to_be_hidden()
+    expect(page.locator('#outlet')).to_contain_text('RM 20.00')
+    expect(page.locator('.item')).to_have_count(1)
+
+
 def test_live_view():
     with subprocess.Popen(['node', '--input-type=module', '-e', SERVER], cwd=HERE, text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as server:
@@ -144,6 +246,9 @@ def test_live_view():
                     check(page, url, port)
                     page.emulate_media(reduced_motion='no-preference')
                     check_composer(page, url)
+                    check_printers(page, url)
+                    check_wifi(browser, url)
+                    check_remove_printer(page)
                 finally:
                     browser.close()
         finally:
@@ -152,4 +257,4 @@ def test_live_view():
 
 if __name__ == '__main__':
     test_live_view()
-    print('Live receipt, label and custom print checks passed.')
+    print('Receipt, label, custom print, multi-printer and Wi-Fi dialog checks passed.')

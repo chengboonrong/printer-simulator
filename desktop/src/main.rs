@@ -54,6 +54,7 @@ fn menu(proxy: EventLoopProxy<Action>) -> muda::Result<Menu> {
         "Printer",
         true,
         &[
+            &MenuItem::with_id("printers", "Manage Printers…", true, None),
             &shortcut("compose", "Custom Print…", Code::KeyN),
             &MenuItem::with_id("receipt", "Print Sample Receipt", true, None),
             &MenuItem::with_id("label", "Print Sample Label", true, None),
@@ -96,8 +97,15 @@ fn menu(proxy: EventLoopProxy<Action>) -> muda::Result<Menu> {
 }
 
 fn display_status(view: &WebView, mut status: Value) {
-    let hosts: Vec<_> = network::interfaces().iter().map(|i| i.address).collect();
-    status["addresses"] = json!(hosts);
+    let networks: Vec<_> = network::interfaces()
+        .iter()
+        .map(|i| {
+            json!({
+                "address": i.address, "name": format!("en{}", i.interface), "mask": i.mask
+            })
+        })
+        .collect();
+    status["networks"] = json!(networks);
     let _ = view.evaluate_script(&format!("window.wifiStatus?.({status})"));
 }
 

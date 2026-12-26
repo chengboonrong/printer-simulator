@@ -1,10 +1,8 @@
 // The desktop window owns this process. Only the native parent can change
 // network access, over its private stdin pipe. The viewer stays on loopback.
 import { createInterface } from 'node:readline';
-import { isIPv4 } from 'node:net';
 import { startEmulatorApp } from '../src/app.ts';
-import { listIPv4Interfaces } from '../src/network.ts';
-import { ipv4ToInt } from '../src/printer.ts';
+import { canShare } from '../src/network.ts';
 
 function send(status) {
   process.stdout.write(JSON.stringify(status) + '\n');
@@ -23,38 +21,26 @@ const app = await startEmulatorApp(settings).catch(e => {
 
 let sharing;
 function current() {
-  return { host: sharing?.host ?? null, client: sharing?.client ?? null };
-}
-
-function isOnLink(host, client) {
-  const privateIP = ip => isIPv4(ip) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  if (!privateIP(host) || !privateIP(client) || host === client) return false;
-  const iface = listIPv4Interfaces().find(i => i.address === host && i.name.startsWith('en'));
-  if (!iface) return false;
-  const mask = ipv4ToInt(iface.netmask);
-  const peer = ipv4ToInt(client);
-  return mask !== 0 && ((ipv4ToInt(host) ^ peer) & mask) === 0 &&
-    (peer & ~mask) !== 0 && (peer & ~mask) !== ~mask;
+  return sharing ?? {host: null, client: null};
 }
 
 async function stopSharing() {
-  const previous = sharing;
   sharing = undefined;
-  await previous?.close();
+  await app.printers.unshare();
 }
 
-async function update({ action, host, client }) {
+async function update({ action, host, client, addresses = {'1':host} }) {
   if (action === 'disable') {
     await stopSharing();
   } else if (action === 'enable') {
     if (sharing) throw new Error('Stop sharing before changing devices.');
-    if (!isOnLink(host, client)) throw new Error('Check the Wi-Fi addresses and try again.');
-    const { close } = await app.emulator.listen(host, client);
-    sharing = { host, client, close };
+    if (!canShare(host, client, addresses)) throw new Error('Check the Wi-Fi addresses and try again.');
+    await app.printers.share(addresses, client);
+    sharing = {host, client, addresses};
   } else if (action !== 'status') {
     throw new Error('Unknown printer command.');
   }
-  if (sharing && !isOnLink(sharing.host, sharing.client)) {
+  if (sharing && !canShare(sharing.host, sharing.client, sharing.addresses)) {
     await stopSharing();
     throw new Error('The Mac network changed. Sharing has stopped.');
   }

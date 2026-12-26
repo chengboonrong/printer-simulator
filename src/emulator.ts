@@ -167,12 +167,19 @@ export class PrinterEmulator extends EventEmitter<EmulatorEvents> {
     if (this.opts.verbose) this.opts.log(message);
   }
 
+  private accepts(host: string, client: string, source?: string): boolean {
+    // A local POS may use the destination alias as its own source address.
+    // Only the dedicated loopback listener allows this, never a Wi-Fi binding.
+    return source === client || (host === this.opts.host && host.startsWith('127.') &&
+      client === '127.0.0.1' && source === host);
+  }
+
   private async startUdp(host: string, client: string, port: number): Promise<dgram.Socket> {
     const socket = await this.bindUdp(host, port);
-    const local = host === '127.0.0.1';
+    const local = host.startsWith('127.');
     const iface = interfaceFor(client, host);
     socket.on('message', (msg, rinfo) => {
-      if (rinfo.address !== client) return;
+      if (!this.accepts(host, client, rinfo.address)) return;
       const header = parseHeader(msg);
       if (!header) return;
       if (!this.currentState.connected) {
@@ -226,7 +233,7 @@ export class PrinterEmulator extends EventEmitter<EmulatorEvents> {
 
   private startTcp(host: string, client: string, port: number): Promise<net.Server> {
     const server = net.createServer((socket) => {
-      if (socket.remoteAddress !== client) socket.destroy();
+      if (!this.accepts(host, client, socket.remoteAddress)) socket.destroy();
       else this.handleConnection(socket);
     });
     return new Promise((resolve, reject) => {

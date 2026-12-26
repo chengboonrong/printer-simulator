@@ -23,15 +23,21 @@ iconutil -c icns -o "$resources/Printer.icns" target/Printer.iconset
 lipo -create target/{aarch64-apple-darwin,x86_64-apple-darwin}/release/printer-simulator \
   -output "$bundle/MacOS/printer-simulator"
 cp target/runtime/PrinterEngine "$bundle/Helpers/"
-cp ../src/*.ts ../src/composer.js "$resources/src/"
+target/runtime/PrinterEngine --disable-warning=ExperimentalWarning prepare-engine.mjs "$resources"
+cp ../src/composer.js ../src/printer-controls.js "$resources/src/"
 cp ../samples/{label,receipt}.bin "$resources/samples/"
-cp engine.mjs "$resources/desktop/"
 cp ../{package.json,LICENSE,THIRD_PARTY_NOTICES.md} target/runtime/NODE-LICENSE "$resources/"
 cargo metadata --locked --offline --format-version 1 --filter-platform aarch64-apple-darwin \
   | python3 notices.py > "$resources/RUST-NOTICES.txt"
 
-codesign --force --sign - --timestamp=none --identifier local.printersimulator.engine "$bundle/Helpers/PrinterEngine"
-codesign --force --sign - --timestamp=none "$app"
+# Sign nested code first. Local builds do not require an Apple account.
+if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+  signing=(--sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp)
+else
+  signing=(--sign - --options runtime --timestamp=none)
+fi
+codesign --force "${signing[@]}" --identifier local.printersimulator.engine "$bundle/Helpers/PrinterEngine"
+codesign --force "${signing[@]}" "$app"
 codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
 for executable in "$bundle/MacOS/printer-simulator" "$bundle/Helpers/PrinterEngine"; do
   archs=" $(lipo -archs "$executable") "
