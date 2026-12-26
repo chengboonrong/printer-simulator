@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printer Simulator — Test ESC/POS receipts and labels on macOS</title>
+  <meta name="description" content="Turn your Mac into a virtual TM-L100. Test ESC/POS receipts, labels, paper widths and printer errors on localhost or Wi-Fi.">
+  <meta name="theme-color" content="#121517">
+  <link rel="icon" href="media/icon.png">
+  <link rel="canonical" href="https://chengboonrong.github.io/printer-simulator/">
+  <meta property="og:title" content="Printer Simulator for macOS">
+  <meta property="og:description" content="Test ESC/POS receipts and labels before you plug in a printer.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://chengboonrong.github.io/printer-simulator/">
+  <meta property="og:image" content="https://chengboonrong.github.io/printer-simulator/media/share.jpg">
+  <meta property="og:image:alt" content="A virtual TM-L100 printing a bakery receipt and a label for two olive rolls.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></symbol>
+    <symbol id="play" viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M5 3a1 1 0 0 1 1.5-.87l11.4 7a1 1 0 0 1 0 1.74l-11.4 7A1 1 0 0 1 5 17Z"/></symbol>
+    <symbol id="receipt" viewBox="0 0 20 20"><path d="M4 2h12v16l-3-2-3 2-3-2-3 2V2Zm3 4h6M7 9h4m-4 3h6"/></symbol>
+    <symbol id="label" viewBox="0 0 20 20"><path d="M2 3h8l8 8-7 7-9-9V3Z"/><circle cx="6.5" cy="7.1" r="1"/></symbol>
+    <symbol id="copy" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.6"/><path d="M13 4V2H3v11h1"/></symbol>
+  </svg>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="media/icon.png" alt="" width="48" height="48">Printer Simulator</a>
+    <nav aria-label="Main">
+      <a href="#guide">Width guide</a>
+      <a href="#film">Video</a>
+      <a href="#setup">Setup</a>
+      <a class="external" href="https://github.com/chengboonrong/printer-simulator">GitHub<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="promise">
+      <div class="intro">
+        <h1 id="promise">Your Mac is<br><span>the printer.</span></h1>
+        <p>Send ESC/POS jobs to a virtual TM‑L100. Watch receipts and labels feed and cut, then see how your app handles an empty roll.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+          <a class="button secondary" id="watch" href="#film"><svg aria-hidden="true"><use href="#play"/></svg>Watch intro <span>0:23</span></a>
+        </div>
+        <p class="fine">macOS 13.5+ · Apple silicon &amp; Intel · <a href="#setup">Install notes</a></p>
+      </div>
+      <div class="demo" role="group" aria-label="Interactive print preview">
+        <div class="machine" data-kind="receipt">
+          <img class="body" src="media/printer.png" alt="Virtual TM-L100 printer" width="1408" height="352">
+          <div class="throat">
+            <img class="sheet" src="media/receipt.png" alt="North Pier Bakery receipt for order 027, total RM 20.00." width="848" height="566">
+          </div>
+          <span class="blade"></span>
+          <span class="light"></span>
+        </div>
+        <div class="print-controls" hidden>
+          <button data-print="receipt" aria-pressed="true"><svg aria-hidden="true"><use href="#receipt"/></svg>Print receipt</button>
+          <button data-print="label" aria-pressed="false"><svg aria-hidden="true"><use href="#label"/></svg>Print label</button>
+        </div>
+        <span id="output" class="visually-hidden" role="status"></span>
+      </div>
+    </section>
+
+    <section class="paper" id="guide" aria-labelledby="fit">
+      <div class="wrap split">
+        <div class="guide-copy">
+          <p class="eyebrow">Width guide</p>
+          <h2 id="fit">Will it fit?</h2>
+          <p>The label for order 027 is 416 dots wide. Try a different roll and see which details fall outside the printable area.</p>
+          <div class="widths" role="group" aria-label="Choose a paper width" hidden>
+            <button data-width="280" aria-pressed="true">40 mm</button>
+            <button data-width="420" aria-pressed="false">58 mm</button>
+            <button data-width="576" aria-pressed="false">80 mm</button>
+          </div>
+          <p class="result" role="status"><strong>136 dots over.</strong> The 40 mm guide ends at 280 dots.</p>
+        </div>
+        <div class="measure">
+          <div class="measure-sheet">
+            <img src="media/label.png" alt="A takeaway label for two olive rolls. The order number and quantity sit at the right edge." width="864" height="592">
+            <span class="outside"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap theater" aria-labelledby="film-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Video · 23 seconds</p>
+          <h2 id="film-title">Follow order 027.</h2>
+        </div>
+        <a class="under" href="media/intro.mp4" download="Printer-Simulator-intro.mp4"><svg aria-hidden="true"><use href="#down"/></svg>Download MP4</a>
+      </div>
+      <video id="film" controls playsinline preload="none" width="1920" height="1080" poster="media/poster.jpg" aria-label="Printer Simulator introduction" aria-describedby="synopsis">
+        <source src="media/intro.mp4" type="video/mp4">
+        <track kind="captions" label="English" srclang="en" src="media/intro.vtt">
+        <a href="media/intro.mp4">Watch the MP4</a>
+      </video>
+      <p id="synopsis">Watch the bakery receipt turn into a packing label. Check the width, simulate an empty roll, then restore the paper and retry.</p>
+    </section>
+
+    <section class="wrap split compose" aria-labelledby="custom">
+      <div>
+        <p class="eyebrow">Custom print</p>
+        <h2 id="custom">Bring your own artwork.</h2>
+        <p>Drop in a logo, style a line of text and preview the black-and-white dots before you print. Choose solid edges for lettering or dither a photo for shading.</p>
+        <a class="under" href="https://github.com/chengboonrong/printer-simulator#custom-prints">Explore the editor <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <a class="editor" href="media/composer.png" aria-label="View the full-size custom print editor screenshot">
+        <img loading="lazy" src="media/composer.png" width="1680" height="1065" alt="The custom editor combines a bakery label image with the bold text Packed by Sam.">
+      </a>
+    </section>
+
+    <section id="setup" aria-labelledby="start">
+      <div class="wrap">
+        <p class="eyebrow">Get started</p>
+        <h2 id="start">Send your first print.</h2>
+        <div class="ways">
+          <div>
+            <h3>Use the Mac app</h3>
+            <p>Unzip the download, move Printer Simulator to Applications and open it. Select <strong>Print receipt</strong> or <strong>Print label</strong>.</p>
+            <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.0.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+            <p class="fine">v1.0.0 · Ad-hoc signed, without Apple notarization. macOS may block the first launch. <a href="https://github.com/chengboonrong/printer-simulator/releases/tag/v1.0.0">Release notes and checksum</a></p>
+          </div>
+          <div>
+            <h3>Run from source</h3>
+            <p>Use Git and Node.js 22.18+ to start the local browser viewer. No package install is needed.</p>
+            <div class="terminal">
+              <button id="copy-code" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              <pre><code>git clone https://github.com/chengboonrong/printer-simulator.git
+cd printer-simulator
+node src/start.mjs</code></pre>
+            </div>
+            <p class="fine">Send raw ESC/POS to <code>127.0.0.1</code> on TCP port <code>9100</code>. For a phone or tablet, use <a href="https://github.com/chengboonrong/printer-simulator#wi-fi-printing">Wi-Fi printing</a> in the Mac app.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p>Independent ESC/POS simulator. No affiliation with Epson.<br>The on-page previews run in your browser and send no print jobs.</p>
+    <a href="https://github.com/chengboonrong/printer-simulator/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/chengboonrong/printer-simulator/issues">Report an issue</a>
+  </footer>
+</body>
+</html>

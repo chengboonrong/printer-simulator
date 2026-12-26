@@ -1,0 +1,21 @@
+*.app/
+*.zip
+.DS_Store
+__pycache__/
+*.pyc
+*.log
+node_modules/
+.env
+.env.*
+
+# Only the synthetic bakery order is part of the public test kit.
+/samples/*
+!/samples/generate.swift
+!/samples/label.bin
+!/samples/label.png
+!/samples/receipt.bin
+!/samples/receipt.png
+
+# Rebuildable media intermediates stay off the public site.
+/film/work/
+*.dat

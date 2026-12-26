@@ -1,0 +1,14 @@
+[
+  {"frame":0,"kind":"product","label":"The first receipt feeds through the mouth","line":"Test ESC/POS on your Mac.","role":"promise","readable":31,"read_until":161,"carry":"North Pier order 027","motion":"printer feed and cut"},
+  {"frame":143,"kind":"brand","label":"The cut edge brings in the icon","line":"Printer Simulator","role":"name","readable":175,"read_until":228,"carry":"paper edge","motion":"wipe"},
+  {"frame":220,"kind":"action","label":"Choose Print label on the working viewer","feature":"Sample labels","readable":285,"carry":"the selected receipt","motion":"push to click"},
+  {"frame":312,"kind":"result","label":"The two olive rolls carry across","line":"One order. Two prints.","role":"proof","readable":336,"read_until":459,"carry":"matching line items","motion":"printer feed and highlighter"},
+  {"frame":460,"kind":"action","label":"Release the label and select 40 mm","feature":"Width guide","readable":522,"carry":"416-dot label","motion":"paper lifts"},
+  {"frame":537,"kind":"result","label":"280 dots leave part of the quantity outside","line":"136 dots over.","role":"measurement","readable":560,"read_until":654,"carry":"outside area","motion":"shading moves in"},
+  {"frame":660,"kind":"result","label":"The 420-dot guide clears the same image","line":"4 dots to spare.","role":"fix","readable":688,"read_until":754,"carry":"same quantity","motion":"shading clears"},
+  {"frame":754,"kind":"action","label":"Choose Empty and print again","line":"Test an empty roll.","role":"challenge","readable":782,"read_until":864,"feature":"Printer state","carry":"label button","motion":"switch state"},
+  {"frame":861,"kind":"result","label":"The viewer reports a paper error","readable":887,"carry":"the rejected label","motion":"push into feedback"},
+  {"frame":975,"kind":"action","label":"Reset paper to OK and retry","feature":"Recovery","readable":986,"carry":"label button","motion":"click"},
+  {"frame":1020,"kind":"result","label":"The same label prints and appears in history","readable":1083,"carry":"completed label","motion":"cut and pull out to the viewer"},
+  {"frame":1227,"kind":"brand","label":"Cut to the Mac icon and name","line":"Printer Simulator","role":"signature","readable":1289,"read_until":1380,"carry":"cut edge","motion":"lock"}
+]
