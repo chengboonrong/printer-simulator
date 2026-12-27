@@ -74,6 +74,7 @@ document.querySelector('#watch').addEventListener('click', event => {
   video.play().catch(() => video.focus({preventScroll: true}));
 });
 const copy = document.querySelector('#copy-code');
+const copyStatus = document.querySelector('#copy-status');
 if (navigator.clipboard?.writeText) {
   copy.hidden = false;
   let reset;
@@ -83,14 +84,19 @@ if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(code.textContent);
       label.textContent = 'Copied';
+      if (copyStatus) copyStatus.textContent = 'Commands copied to clipboard.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(code);
       getSelection().removeAllRanges();
       getSelection().addRange(range);
       label.textContent = 'Text selected';
+      if (copyStatus) copyStatus.textContent = 'Commands selected.';
     }
     clearTimeout(reset);
-    reset = setTimeout(() => { label.textContent = 'Copy'; }, 2300);
+    reset = setTimeout(() => {
+      label.textContent = 'Copy';
+      if (copyStatus) copyStatus.textContent = '';
+    }, 2300);
   });
 }

@@ -53,8 +53,8 @@ export const COMPOSER_HTML = /* html */ `
       <p class="custom-hint">You can also drop or paste images here.</p>
     </div>
     <section id="proof" aria-label="Print preview">
-      <div class="proof-heading"><h3>Print preview</h3><span id="dimensions"></span></div>
-      <div id="proof-scroll" tabindex="0">
+      <div class="proof-heading"><h3 id="proof-title">Print preview</h3><span id="dimensions"></span></div>
+      <div id="proof-scroll" tabindex="0" role="region" aria-labelledby="proof-title">
         <p id="no-preview">Type text or add an image to preview your print.</p>
         <div id="sheet" hidden></div>
       </div>

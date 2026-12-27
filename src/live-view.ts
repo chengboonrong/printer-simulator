@@ -29,7 +29,7 @@ export const LIVE_VIEW_CSS = /* css */ `
     background: linear-gradient(transparent, #0005); clip-path: inset(0 6%); }
   .paper { position: relative; flex: none; box-shadow: 0 10px 24px #080b1060, 0 2px 5px #0004; }
   .paper.separated { transform: translateY(-16px); }
-  .empty { margin: auto; padding: 12px 0 24px; max-width: 345px; text-align: center; font-size: 14px;
+  .empty { margin: auto; padding: 12px 0 max(24px, calc(var(--lip) + 6px)); max-width: 345px; text-align: center; font-size: 14px;
     color: #c3c7ce; line-height: 1.55; }
   .empty strong { display: block; font-size: 21px; font-weight: 600; color: #f6f6f6; margin-bottom: 6px; }
   .stub { width: min(422px, 86%); aspect-ratio: 422 / 12; background: #fff;
@@ -78,7 +78,7 @@ export const LIVE_VIEW_CSS = /* css */ `
 
   @media (max-width: 760px), (max-height: 550px) {
     .toolbar { padding: 8px 12px; gap: 8px; min-height: 50px; display: grid; grid-template-columns: 1fr auto; }
-    .toolbar h2, #phase { grid-area: 1 / 1; font-size: 13px; }
+    .toolbar h2, #phase { grid-area: 1 / 1; font-size: 13px; min-width: 0; }
     .toolbar:has(#phase:not(:empty)) h2 { visibility: hidden; }
     .tools { gap: 6px; grid-area: 1 / 2; }
     .tools button, .tools select { height: 34px; padding: 0 7px; }
@@ -92,7 +92,7 @@ export const LIVE_VIEW_CSS = /* css */ `
     #main { padding: 4px 12px 12px; }
     #machine { width: min(100%, max(245px, 110cqh)); }
     #outlet { padding-top: 22px; }
-    .empty { padding: 0 0 12px; }
+    .empty { padding: 0 0 calc(var(--lip) + 4px); }
   }
   @media (max-height: 655px) and (orientation: portrait) {
     .chassis { height: 86px; }

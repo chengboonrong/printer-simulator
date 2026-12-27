@@ -229,15 +229,17 @@ function initComposer(sendPrint) {
       showAlign();
       changed();
     };
-    el.querySelector('[data-action=up]').onclick = () => {
+    el.querySelector('[data-action=up]').onclick = e => {
       el.after(el.previousElementSibling);
       updateActions();
       el.scrollIntoView({ block: 'nearest' });
+      if (e.currentTarget.disabled) el.querySelector('[data-action=down]:enabled, [data-action=remove]')?.focus({ preventScroll: true });
     };
-    el.querySelector('[data-action=down]').onclick = () => {
+    el.querySelector('[data-action=down]').onclick = e => {
       el.before(el.nextElementSibling);
       updateActions();
       el.scrollIntoView({ block: 'nearest' });
+      if (e.currentTarget.disabled) el.querySelector('[data-action=up]:enabled, [data-action=remove]')?.focus({ preventScroll: true });
     };
     el.querySelector('[data-action=remove]').onclick = () => {
       el.remove();
@@ -424,7 +426,9 @@ function initComposer(sendPrint) {
   dialog.querySelector('#add-text').onclick = addText;
   dialog.querySelector('#add-image').onclick = () => files.click();
   dialog.querySelector('#close-custom').onclick = () => dialog.close();
-  document.getElementById('compose').onclick = () => {
+  const composeButton = document.getElementById('compose');
+  dialog.addEventListener('close', () => { if (!composeButton.disabled) composeButton.focus({ preventScroll: true }); });
+  composeButton.onclick = () => {
     if (!blocks.childElementCount) addText();
     dialog.showModal();
     render();

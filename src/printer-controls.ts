@@ -96,7 +96,7 @@ export const PRINTER_CSS = /* css */ `
   }
   @media (max-width: 400px) {
     .tools { gap: 4px; }
-    .tools select { max-width: 80px; }
+    .tools select { max-width: 96px; }
     .tools button { padding-inline: 5px; min-width: 61px; }
   }
 `;

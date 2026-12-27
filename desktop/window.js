@@ -11,7 +11,7 @@ window.addEventListener('DOMContentLoaded', () => {
     #wifi-panel.enabled #wifi-indicator { color: #9febca; }
     #wifi-address { margin: 3px 0 4px; font: 13px/1.5 Menlo, monospace; color: #b4e4cf; }
     #wifi-address:empty { display:none; }
-    #wifi { color-scheme:dark; width:min(475px,90vw); padding:22px; background:#222428;
+    #wifi { color-scheme:dark; width:min(475px,90vw); max-height:90dvh; overflow:auto; padding:22px; background:#222428;
       color:#eff0f1; border:1px solid #50545b; border-radius:12px; box-shadow:0 18px 50px #0007; }
     #wifi::backdrop { background:#08090ca6; }
     #wifi h2 { font-size:18px; margin:0; }
@@ -21,26 +21,35 @@ window.addEventListener('DOMContentLoaded', () => {
       background:#191b1f; color:#fff; border:1px solid #62676f; border-radius:5px; }
     #wifi input::placeholder { color:#a9afb6; }
     #wifi-routes { background:#2c2f34; border:1px solid #404348; border-radius:9px; }
-    #wifi-routes label { display:flex; align-items:center; justify-content:space-between; gap:12px;
+    #wifi-routes label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
       padding:10px 12px; margin:0; overflow-wrap:anywhere; }
     #wifi-routes label + label { border-top:1px solid #44474b; }
     #wifi select { color-scheme:dark; font:13px Menlo,monospace; background:#1c1e22; color:#eee;
       border:1px solid #5a5d62; border-radius:6px; padding:6px; }
-    #wifi-routes select { width:175px; flex:none; }
+    #wifi-routes select { width:min(175px, 100%); flex:none; }
     #wifi-routes select:disabled { opacity:1; color:#b4e4cf; }
-    #wifi .route-heading { font-weight:600; color:#f2f3f4; margin:16px 0 9px; }
-    #wifi .route-heading span { color:#b4e4cf; float:right; font-weight:500; }
+    #wifi .route-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px;
+      font-weight:600; color:#f2f3f4; margin:16px 0 9px; }
+    #wifi .route-heading span { color:#b4e4cf; font-weight:500; }
     #wifi summary { color:#b4e4cf; cursor:pointer; font-size:13px; margin:14px 0; }
     #wifi details p { margin:8px 0; }
     #wifi #alias-command { font-size:13px; color:#ffb29d; margin-top:10px; }
     #wifi #alias-command:empty { display:none; }
-    #wifi select:focus-visible { outline:2px solid #b4e4cf; }
     #wifi-message { min-height:20px; margin:12px 0 16px; }
     #wifi-message.error { color:#ffb29d; }
     #wifi-actions { display:flex; justify-content:flex-end; gap:8px; }
     #wifi-actions button { padding:8px 14px; border-radius:6px; font-weight:550; }
     #wifi-submit { color:#16392c; background:#b4e4cf; }
     #wifi-submit.stop { color:#fff; background:#87453b; }
+    @media (max-width: 760px) and (orientation: portrait) {
+      body:has(#wifi-panel) { grid-template-rows: auto auto auto auto minmax(0, 1fr) 54px auto; }
+      #wifi-panel { grid-area: 3 / 1 / 4 / -1; background: #1e1f22; padding: 6px 14px; }
+      body:has(#wifi-panel) #tests { grid-area: 4 / 1 / 5 / -1; }
+      body:has(#wifi-panel) .viewer { grid-area: 5 / 1 / 6 / -1; }
+      body:has(#wifi-panel) #list { grid-area: 6 / 1 / 7 / -1; }
+      body:has(#wifi-panel) #guide { grid-area: 7 / 1 / 8 / 2; }
+      body:has(#wifi-panel) footer { grid-area: 7 / 2 / 8 / 3; }
+    }
   `;
   document.head.append(style);
   document.querySelector('#tests').insertAdjacentHTML('beforebegin', `
@@ -201,6 +210,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (enabled) document.querySelector('#wifi-close').focus();
   };
   document.querySelector('#wifi-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => { if (!open.disabled) open.focus({ preventScroll: true }); });
   window.addEventListener('focus', () => { if (dialog.open) send('status'); });
   document.querySelector('#wifi-form').onsubmit = e => {
     e.preventDefault();

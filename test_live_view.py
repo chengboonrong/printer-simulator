@@ -1,8 +1,11 @@
 """Optional browser regression check. Run with Python Playwright and its Chromium browser."""
+import http.server
 import json
 import socket
+import socketserver
 import subprocess
 import os
+import threading
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -234,6 +237,146 @@ def check_remove_printer(page):
     expect(page.locator('.item')).to_have_count(1)
 
 
+def check_a11y_and_responsive(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 800})
+    try:
+        page.goto(url, wait_until='domcontentloaded')
+        page.wait_for_selector('#signal.live')
+        page.click('#printer')
+        expect(page.locator('#s-paper')).to_have_attribute('role', 'group')
+        expect(page.locator('#s-paper [data-v=ok]')).to_have_attribute('aria-pressed', 'true')
+        page.click('#s-paper [data-v=empty]')
+        expect(page.locator('#s-paper [data-v=empty]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#s-paper [data-v=ok]')).to_have_attribute('aria-pressed', 'false')
+        page.click('#s-paper [data-v=ok]')
+        assert page.evaluate("""() => [...document.querySelectorAll('#settings input[role=switch]')]
+            .every(el => el.labels.length === 1)""")
+
+        expect(page.locator('#toggle-logs')).to_have_attribute('aria-expanded', 'false')
+        page.click('#toggle-logs')
+        expect(page.locator('#toggle-logs')).to_have_attribute('aria-expanded', 'true')
+        page.click('#toggle-logs')
+        expect(page.locator('#toggle-logs')).to_have_attribute('aria-expanded', 'false')
+
+        # Composer: labelled preview region and no focus left on a newly disabled move button.
+        page.click('#compose')
+        expect(page.locator('#proof-scroll')).to_have_attribute('role', 'region')
+        expect(page.locator('#proof-scroll')).to_have_attribute('aria-labelledby', 'proof-title')
+        page.click('#add-text')
+        page.locator('#blocks > section').nth(1).locator('[data-action=up]').focus()
+        page.keyboard.press('Enter')
+        assert page.evaluate('() => !document.activeElement.disabled')
+        page.keyboard.press('Escape')
+        assert page.evaluate("() => document.activeElement?.id === 'compose'")
+
+        # Printers dialog: unambiguous row actions and Escape return focus.
+        page.click('#manage-printers')
+        page.fill('#printer-name', 'Bar')
+        page.click('#save-printer')
+        page.click('#manage-printers')
+        expect(page.get_by_role('button', name='Rename Bar')).to_be_visible()
+        expect(page.get_by_role('button', name='Remove Bar')).to_be_visible()
+        page.get_by_role('button', name='Remove Bar').click()
+        page.click('#confirm-remove')
+        page.keyboard.press('Escape')
+        assert page.evaluate("() => document.activeElement?.id === 'manage-printers'")
+    finally:
+        page.close()
+
+    # Narrow mobile portrait: zero overflow and empty-tray text clears the printer chassis.
+    mobile = browser.new_page(viewport={'width': 320, 'height': 568})
+    try:
+        mobile.goto(url, wait_until='domcontentloaded')
+        mobile.wait_for_selector('#signal.live')
+        mobile.click('#clear')
+        mobile.click('#toggle-logs')
+        mobile.wait_for_function("() => document.querySelector('#logs').scrollHeight > document.querySelector('#logs').clientHeight")
+        assert mobile.evaluate("""() => {
+            if (document.documentElement.scrollWidth > window.innerWidth) return false;
+            const range = document.createRange();
+            range.selectNodeContents(document.querySelector('.empty'));
+            const text = range.getBoundingClientRect();
+            const chassis = document.querySelector('.chassis').getBoundingClientRect();
+            return text.bottom <= chassis.top;
+        }""")
+        # Overflowing #logs is a keyboard focus stop in Chromium and must keep an inset focus ring.
+        if os.environ.get('TEST_BROWSER', 'chromium') == 'chromium':
+            mobile.locator('#main').focus()
+            mobile.keyboard.press('Tab')
+            assert mobile.evaluate("""() => {
+                const el = document.activeElement;
+                if (!el || el.id !== 'logs' || !el.matches(':focus-visible')) return false;
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                const parent = el.parentElement.getBoundingClientRect();
+                return cs.outlineStyle !== 'none' && cs.outlineOffset === '-2px' &&
+                    r.left >= parent.left && r.right <= parent.right &&
+                    r.top >= parent.top && r.bottom <= parent.bottom;
+            }""")
+    finally:
+        mobile.close()
+
+    # Narrow portrait with Mac Wi-Fi UI: #wifi-panel spans full width above #tests and dialog routes don't crush labels.
+    wifi = browser.new_page(viewport={'width': 360, 'height': 780})
+    try:
+        wifi.add_init_script("window.sent=[]; window.ipc={postMessage:m=>window.sent.push(m)};")
+        wifi.add_init_script(path=HERE / 'desktop/window.js')
+        wifi.goto(url, wait_until='domcontentloaded')
+        wifi.wait_for_selector('#signal.live')
+        wifi.click('#printer')
+        assert wifi.evaluate("""() => {
+            const p = document.getElementById('wifi-panel').getBoundingClientRect();
+            const s = document.getElementById('settings').getBoundingClientRect();
+            const t = document.getElementById('tests').getBoundingClientRect();
+            return p.width >= window.innerWidth - 1 && p.top >= s.bottom - 1 && p.bottom <= t.top + 1;
+        }""")
+        wifi.click('#wifi-open')
+        wifi.evaluate("""() => window.wifiStatus({networks: [{name:'en0', address:'192.168.1.10', mask:4294967040}]})""")
+        assert wifi.evaluate("""() => {
+            const ports = document.querySelector('#wifi .route-heading span').getBoundingClientRect();
+            const routes = document.querySelector('#wifi-routes').getBoundingClientRect();
+            const label = document.querySelector('#wifi-routes label').getBoundingClientRect();
+            return ports.bottom <= routes.top + 1 && label.height < 100;
+        }""")
+        wifi.keyboard.press('Escape')
+        assert wifi.evaluate("() => document.activeElement?.id === 'wifi-open'")
+    finally:
+        wifi.close()
+
+
+def check_docs(browser):
+    class QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(HERE / 'docs'), **kwargs)
+        def log_message(self, *args):
+            pass
+
+    srv = socketserver.TCPServer(('127.0.0.1', 0), QuietHandler)
+    port = srv.server_address[1]
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        docs_url = f'http://127.0.0.1:{port}/'
+        for width, height in [(1280, 800), (360, 780), (320, 568)]:
+            page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+            try:
+                page.add_init_script("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });")
+                page.goto(docs_url, wait_until='networkidle')
+                assert page.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth')
+                assert page.evaluate("() => document.querySelector('.machine').getAnimations({subtree:true}).length === 0")
+                if width <= 360:
+                    assert page.evaluate("""() => [...document.querySelectorAll('.brand, .external, .under, footer a, #copy-code')]
+                        .every(el => el.getBoundingClientRect().height >= 44)""")
+                else:
+                    page.click('#copy-code')
+                    expect(page.locator('#copy-status')).to_contain_text('copied')
+            finally:
+                page.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 def test_live_view():
     command = (['cargo', 'run', '--quiet', '--locked', '--manifest-path', 'desktop/Cargo.toml',
                 '--example', 'engine'] if os.environ.get('TEST_RUST_ENGINE') else
@@ -254,6 +397,8 @@ def test_live_view():
                     check_printers(page, url)
                     check_wifi(browser, url)
                     check_remove_printer(page)
+                    check_a11y_and_responsive(browser, url)
+                    check_docs(browser)
                 finally:
                     browser.close()
         finally:
