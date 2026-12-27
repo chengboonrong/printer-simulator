@@ -188,6 +188,7 @@ function selectPrinter(id) {
   logsEl.textContent = '';
   logsEl.classList.remove('open');
   logsBtn.classList.remove('on');
+  logsBtn.setAttribute('aria-expanded', 'false');
   feedback.textContent = '';
   outlet.replaceChildren();
   events = new EventSource(endpoint('/api/events'));
@@ -242,11 +243,13 @@ function renderManager() {
     if (!group.sharing) {
       const rename = document.createElement('button');
       rename.textContent = 'Rename';
+      rename.setAttribute('aria-label', 'Rename ' + p.name);
       rename.onclick = () => editPrinter(p);
       row.appendChild(rename);
       if (p.id !== '1') {
         const remove = document.createElement('button');
         remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', 'Remove ' + p.name);
         remove.onclick = () => {
           printerForm.hidden = true;
           removePrompt.hidden = false;
@@ -292,6 +295,7 @@ async function savePrinter(method, id) {
   }
 }
 manage.onclick = () => { editPrinter(); renderManager(); manager.showModal(); };
+manager.addEventListener('close', () => { if (!manage.hidden && !manage.disabled) manage.focus({ preventScroll: true }); });
 document.getElementById('close-printers').onclick = () => manager.close();
 document.getElementById('cancel-remove').onclick = () => editPrinter();
 printerForm.onsubmit = e => {

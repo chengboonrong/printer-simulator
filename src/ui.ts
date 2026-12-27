@@ -13,22 +13,26 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #2b2d31; color: #ddd; display: flex; height: 100dvh; }
   aside { flex: 0 0 300px; background: #1e1f22; border-right: 1px solid #111; display: flex; flex-direction: column; overflow: auto; }
-  :focus-visible, .switch input:focus-visible + span { outline: 2px solid #b4e4cf; outline-offset: -2px; }
+  :focus-visible, .switch input:focus-visible + span { outline: 2px solid #b4e4cf; outline-offset: 2px; }
+  header:focus-visible, .item:focus-visible, #main:focus-visible, #proof-scroll:focus-visible, .station:focus-visible, .seg button:focus-visible, #custom .format-group button:focus-visible { outline-offset: -2px; }
+  .seg button.on:focus-visible, #custom .format-group button[aria-pressed=true]:focus-visible { outline-color: #16392c; }
   header { padding: 12px 14px; border-bottom: 1px solid #333; cursor: pointer; user-select: none; }
   header:hover { background: #26272b; }
   header h1 { font-size: 15px; margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; }
   header h1 .gear { color: #bcc1c8; font-size: 13px; font-weight: 400; }
   header.open .gear { color: #ddd; }
-  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; margin-left: 6px; background: #3ba55d33; color: #6fd08c; }
-  .badge.warn { background: #f0b23233; color: #f0b232; }
-  .badge.err { background: #ed424533; color: #f27c7e; }
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; margin-left: 6px; background: #3ba55d33; color: #8be3a5; }
+  .badge.warn { background: #f0b23233; color: #f8ca5c; }
+  .badge.err { background: #ed424533; color: #ffabab; }
   #settings { display: none; padding: 10px 14px 12px; border-bottom: 1px solid #333; background: #232428; font-size: 12px; }
   #settings.open { display: block; }
   #settings h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #bcc1c8; margin: 0 0 8px; font-weight: 600; }
   .row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
   .row small { display: block; color: #aeb2bb; font-size: 10.5px; margin-top: 1px; }
-  .switch { position: relative; width: 32px; height: 18px; flex: none; }
-  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch { position: relative; width: 32px; height: 18px; flex: none; display: inline-block; }
+  .switch input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch input:disabled { cursor: default; }
+  .switch input:focus-visible { outline: none; }
   .switch span { position: absolute; inset: 0; background: #4e5058; border-radius: 9px; cursor: pointer; transition: background .15s; }
   .switch span::before { content: ""; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: transform .15s; }
   .switch input:checked + span { background: #3ba55d; }
@@ -70,9 +74,9 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   #feedback.error { color: #ffb29d; }
   .ph { display: inline-block; border: 1px dashed #888; padding: 6px 10px; font-size: 11px; color: #444; font-family: system-ui, sans-serif; }
   .cut { border-top: 2px dashed #bbb; margin: 12px 0; position: relative; }
-  .cut::after { content: "✂ cut"; position: absolute; right: 6px; top: -9px; background: #fff; color: #999; font-size: 10px; padding: 0 4px; font-family: system-ui; }
-  .pulse { color: #999; font-size: 10px; text-align: center; font-family: system-ui; }
-  .warn { margin-top: 16px; padding: 8px 12px; color: #b26b00; font: 11px system-ui; border-top: 1px solid #eee; }
+  .cut::after { content: "✂ cut"; position: absolute; right: 6px; top: -9px; background: #fff; color: #666; font-size: 10px; padding: 0 4px; font-family: system-ui; }
+  .pulse { color: #666; font-size: 10px; text-align: center; font-family: system-ui; }
+  .warn { margin-top: 16px; padding: 8px 12px; color: #945800; font: 11px system-ui; border-top: 1px solid #eee; }
   canvas { max-width: 100%; vertical-align: top; }
   footer { display: flex; gap: 8px; }
   button.on { background: #b4e4cf; color: #16392c; }
@@ -97,6 +101,7 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
     header .meta { font-size: 11px; }
     .badge { margin-right: 10px; }
     #settings { grid-area: 2 / 1 / 3 / -1; max-height: 30dvh; overflow: auto; }
+    .seg button { min-height: 32px; padding: 6px 10px; }
     #tests { grid-area: 3 / 1 / 4 / -1; padding: 6px 12px; }
     #tests:not([hidden]) { display: flex; flex-direction: column; }
     #source, #feedback { order: -1; font-size: 12px; margin: 0 0 5px; line-height: 16px; }
@@ -123,19 +128,19 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
 <body>
 <aside>
   <header id="printer" title="Printer settings" role="button" tabindex="0" aria-controls="settings" aria-expanded="false">
-    <h1><span id="active-printer">TM-L100 simulator</span> <span class="gear">⚙ ▾</span></h1>
+    <h1><span id="active-printer">TM-L100 simulator</span> <span class="gear" aria-hidden="true">⚙ ▾</span></h1>
     <div class="meta" id="meta">…</div>
   </header>
   <div id="settings">
     <h2>Printer state</h2>
     <div class="row"><label for="s-connected">Connected<small>Off: unreachable, like a powered-off printer</small></label>
-      <label class="switch"><input type="checkbox" id="s-connected"><span></span></label></div>
+      <span class="switch"><input type="checkbox" role="switch" id="s-connected"><span></span></span></div>
     <div class="row"><label for="s-online">Online<small>Offline also while cover open / paper empty</small></label>
-      <label class="switch"><input type="checkbox" id="s-online"><span></span></label></div>
+      <span class="switch"><input type="checkbox" role="switch" id="s-online"><span></span></span></div>
     <div class="row"><label for="s-cover">Cover open</label>
-      <label class="switch"><input type="checkbox" id="s-cover"><span></span></label></div>
-    <div class="row"><span>Paper</span>
-      <div class="seg" id="s-paper"><button data-v="ok">OK</button><button data-v="near-end">Near end</button><button data-v="empty">Empty</button></div></div>
+      <span class="switch"><input type="checkbox" role="switch" id="s-cover"><span></span></span></div>
+    <div class="row"><span id="paper-label">Paper</span>
+      <div class="seg" id="s-paper" role="group" aria-labelledby="paper-label"><button data-v="ok" aria-pressed="false">OK</button><button data-v="near-end" aria-pressed="false">Near end</button><button data-v="empty" aria-pressed="false">Empty</button></div></div>
   </div>
   <section id="tests" hidden>
     <div id="source"></div>
@@ -156,7 +161,7 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
     <p id="guide-note"></p>
   </div>
   <div id="list" role="group" aria-label="Print history"></div>
-  <footer><button id="clear">Clear jobs</button><button id="toggle-logs">Logs</button></footer>
+  <footer><button id="clear">Clear jobs</button><button id="toggle-logs" aria-expanded="false" aria-controls="logs">Logs</button></footer>
 </aside>
 ${LIVE_VIEW_HTML}
 ${PRINTER_DIALOG}
@@ -192,7 +197,11 @@ function renderSettings() {
   document.getElementById('s-connected').checked = s.connected;
   document.getElementById('s-online').checked = s.online;
   document.getElementById('s-cover').checked = s.coverOpen;
-  for (const b of document.querySelectorAll('#s-paper button')) b.classList.toggle('on', b.dataset.v === s.paper);
+  for (const b of document.querySelectorAll('#s-paper button')) {
+    const active = b.dataset.v === s.paper;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  }
 }
 
 async function updateState(patch) {
@@ -542,6 +551,7 @@ function appendLog(line) {
 logsBtn.onclick = async () => {
   const open = logsEl.classList.toggle('open');
   logsBtn.classList.toggle('on', open);
+  logsBtn.setAttribute('aria-expanded', String(open));
   if (open && !logsEl.textContent) {
     const id = activeId;
     const lines = await (await fetch(endpoint('/api/logs'))).json();
