@@ -290,6 +290,7 @@ def check_a11y_and_responsive(browser, url):
         mobile.wait_for_selector('#signal.live')
         mobile.click('#clear')
         mobile.click('#toggle-logs')
+        mobile.wait_for_function("() => document.querySelector('#logs').scrollHeight > document.querySelector('#logs').clientHeight")
         assert mobile.evaluate("""() => {
             if (document.documentElement.scrollWidth > window.innerWidth) return false;
             const range = document.createRange();
@@ -298,6 +299,20 @@ def check_a11y_and_responsive(browser, url):
             const chassis = document.querySelector('.chassis').getBoundingClientRect();
             return text.bottom <= chassis.top;
         }""")
+        # Overflowing #logs is a keyboard focus stop in Chromium and must keep an inset focus ring.
+        if os.environ.get('TEST_BROWSER', 'chromium') == 'chromium':
+            mobile.locator('#main').focus()
+            mobile.keyboard.press('Tab')
+            assert mobile.evaluate("""() => {
+                const el = document.activeElement;
+                if (!el || el.id !== 'logs' || !el.matches(':focus-visible')) return false;
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                const parent = el.parentElement.getBoundingClientRect();
+                return cs.outlineStyle !== 'none' && cs.outlineOffset === '-2px' &&
+                    r.left >= parent.left && r.right <= parent.right &&
+                    r.top >= parent.top && r.bottom <= parent.bottom;
+            }""")
     finally:
         mobile.close()
 

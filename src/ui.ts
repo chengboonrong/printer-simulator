@@ -14,7 +14,7 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   body { margin: 0; font-family: system-ui, sans-serif; background: #2b2d31; color: #ddd; display: flex; height: 100dvh; }
   aside { flex: 0 0 300px; background: #1e1f22; border-right: 1px solid #111; display: flex; flex-direction: column; overflow: auto; }
   :focus-visible, .switch input:focus-visible + span { outline: 2px solid #b4e4cf; outline-offset: 2px; }
-  header:focus-visible, .item:focus-visible, #main:focus-visible, #proof-scroll:focus-visible, .station:focus-visible, .seg button:focus-visible, #custom .format-group button:focus-visible { outline-offset: -2px; }
+  header:focus-visible, .item:focus-visible, #main:focus-visible, #logs:focus-visible, #proof-scroll:focus-visible, .station:focus-visible, .seg button:focus-visible, #custom .format-group button:focus-visible { outline-offset: -2px; }
   .seg button.on:focus-visible, #custom .format-group button[aria-pressed=true]:focus-visible { outline-color: #16392c; }
   header { padding: 12px 14px; border-bottom: 1px solid #333; cursor: pointer; user-select: none; }
   header:hover { background: #26272b; }
