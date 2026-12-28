@@ -16,7 +16,7 @@
   <meta property="og:image:alt" content="A virtual TM-L100 printing a bakery receipt and a label for two olive rolls.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
-  <script src="site.js" defer></script>
+  <script src="site.js?v=homebrew" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -46,7 +46,10 @@
           <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
           <a class="button secondary" id="watch" href="#film"><svg aria-hidden="true"><use href="#play"/></svg>Watch intro <span>0:23</span></a>
         </div>
-        <p class="fine">2.77 MB · macOS 13.5+ · Apple silicon &amp; Intel · <a href="#setup">Notarized by Apple</a></p>
+        <div class="install-options">
+          <p class="fine">2.77 MB · macOS 13.5+ · Apple silicon &amp; Intel</p>
+          <a class="under" href="#homebrew"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 4 6 6-6 6m8 0h6"/></svg>Install with Homebrew</a>
+        </div>
       </div>
       <div class="demo" role="group" aria-label="Interactive print preview">
         <div class="machine" data-kind="receipt">
@@ -132,17 +135,21 @@
         <p class="eyebrow">Get started</p>
         <h2 id="start">Send your first print.</h2>
         <div class="ways">
-          <div>
-            <h3>Use the Mac app</h3>
-            <p>The Rust print engine runs offline. Unzip the app, move it to Applications and open it. Select <strong>Print receipt</strong> or <strong>Print label</strong>.</p>
-            <a class="button primary" href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
-            <p class="fine">v1.2.0 · Signed with Developer ID and notarized by Apple. <a href="https://github.com/chengboonrong/printer-simulator/releases/tag/v1.2.0">Release notes and checksum</a></p>
+          <div id="homebrew">
+            <h3>Install with Homebrew</h3>
+            <p>Run this in Terminal, then open Printer Simulator and choose <strong>Print receipt</strong> or <strong>Print label</strong>.</p>
+            <div class="terminal">
+              <button id="copy-brew" aria-label="Copy Homebrew command" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              <span class="visually-hidden" role="status"></span>
+              <pre><code>brew install --cask chengboonrong/tap/printer-simulator</code></pre>
+            </div>
+            <p class="fine">Or <a href="https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip">download the ZIP</a>, unzip it and move the app to Applications. Both options install the same notarized app. <a href="https://github.com/chengboonrong/printer-simulator/releases/tag/v1.2.0">v1.2.0 release notes and checksum</a></p>
           </div>
           <div>
             <h3>Run from source</h3>
             <p>Use Git and Node.js 22.18+ to start the local browser viewer. No package install is needed.</p>
             <div class="terminal">
-              <button id="copy-code" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+              <button id="copy-code" aria-label="Copy browser viewer commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
               <span id="copy-status" class="visually-hidden" role="status"></span>
               <pre><code>git clone https://github.com/chengboonrong/printer-simulator.git
 cd printer-simulator

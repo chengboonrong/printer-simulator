@@ -73,30 +73,32 @@ document.querySelector('#watch').addEventListener('click', event => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   video.play().catch(() => video.focus({preventScroll: true}));
 });
-const copy = document.querySelector('#copy-code');
-const copyStatus = document.querySelector('#copy-status');
-if (navigator.clipboard?.writeText) {
+
+for (const terminal of document.querySelectorAll('.terminal')) {
+  if (!navigator.clipboard?.writeText) break;
+  const copy = terminal.querySelector('button');
+  const copyStatus = terminal.querySelector('[role="status"]');
+  const code = terminal.querySelector('code');
+  const label = copy.querySelector('span');
   copy.hidden = false;
   let reset;
   copy.addEventListener('click', async () => {
-    const code = document.querySelector('pre code');
-    const label = copy.querySelector('span');
     try {
       await navigator.clipboard.writeText(code.textContent);
       label.textContent = 'Copied';
-      if (copyStatus) copyStatus.textContent = 'Commands copied to clipboard.';
+      copyStatus.textContent = 'Command text copied to clipboard.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(code);
       getSelection().removeAllRanges();
       getSelection().addRange(range);
       label.textContent = 'Text selected';
-      if (copyStatus) copyStatus.textContent = 'Commands selected.';
+      copyStatus.textContent = 'Text selected.';
     }
     clearTimeout(reset);
     reset = setTimeout(() => {
       label.textContent = 'Copy';
-      if (copyStatus) copyStatus.textContent = '';
+      copyStatus.textContent = '';
     }, 2300);
   });
 }

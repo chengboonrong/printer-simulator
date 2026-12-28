@@ -65,6 +65,9 @@ p.fine, footer { font-size: 14px; letter-spacing: -.005em; }
   padding: clamp(62px, 6vw, 88px) 0 clamp(92px, 9vw, 154px);
 }
 .hero p { max-width: 490px; }
+.install-options { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; margin-top: 7px; }
+.install-options .fine { margin-top: 0; }
+.install-options .under { font-size: 14px; gap: 5px; }
 .actions { gap: 12px; margin-top: 35px; flex-wrap: wrap; }
 .button, .print-controls button, .widths button {
   justify-content: center; gap: 9px; font-weight: 500; letter-spacing: -.014em;
@@ -142,10 +145,12 @@ video::cue { font-size: 78%; }
 .editor img { width: 100%; border-radius: 12px; box-shadow: 0 23px 55px #0004; }
 
 #setup { background: #1b2423; padding-block: var(--space); }
-.ways { margin-top: 54px; grid-template-columns: 1fr 1fr; gap: 9%; align-items: start; }
+.ways { margin-top: 54px; grid-template-columns: 1fr 1fr; column-gap: 9%; align-items: start; }
 .ways > div { min-width: 0; }
+@media (min-width: 891px) {
+  .ways > div { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+}
 .ways h3 + p { margin: 14px 0 25px; font-size: 18px; }
-.ways .button { width: fit-content; }
 .terminal { background: #101615; border: 1px solid #36433e; border-radius: 12px; padding: 16px 20px 20px; }
 .terminal button { font-size: 14px; gap: 6px; color: var(--mint); margin: -10px -8px 3px auto; padding: 10px 8px; min-height: 44px; }
 .terminal svg { width: 15px; height: 15px; }
@@ -171,8 +176,8 @@ footer a { white-space: nowrap; }
   .hero { min-height: auto; grid-template-columns: 1fr; gap: 65px; padding: 50px 0 77px; }
   .intro { text-align: center; }
   h1 { font-size: clamp(62px, 12.2vw, 94px); }
-  .hero p { margin-inline: auto; }
-  .actions { justify-content: center; }
+  .hero h1 + p { margin-inline: auto; }
+  .actions, .install-options { justify-content: center; }
   .demo { width: min(100%, 550px); margin-inline: auto; }
   .split, .paper .split, .ways { grid-template-columns: minmax(0,1fr); gap: 43px; }
   .split, .ways { max-width: 640px; }
@@ -193,14 +198,15 @@ footer a { white-space: nowrap; }
   .external svg { width: 14px; }
   .hero { padding-block: 42px 61px; gap: 48px; }
   .intro { text-align: left; }
-  .actions { margin-top: 26px; justify-content: start; }
+  .actions { margin-top: 26px; }
+  .actions, .install-options { justify-content: start; }
   .button { font-size: 14px; padding-inline: clamp(10px, 3vw, 16px); min-height: 50px; }
   .button svg { width: 17px; }
   .secondary svg { width: 13px; }
   h1 { font-size: clamp(48px, 14.8vw, 82px); }
   h1 + p, h2 + p { margin-top: 20px; }
-  .hero p { margin-left: 0; }
-  .hero .fine { font-size: 13px; margin-top: 15px; }
+  .hero h1 + p { margin-left: 0; }
+  .hero .fine { font-size: 13px; }
   .print-controls { margin-top: 25px; }
   .print-controls button { padding-inline: 13px; font-size: 14px; gap: 6px; }
   .widths { width: 100%; }
