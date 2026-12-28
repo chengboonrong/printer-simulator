@@ -14,9 +14,17 @@ The website runs a self-contained preview. The Mac app and local browser viewer 
 
 ### Mac app
 
-1. Download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip) for **macOS 13.5 or later** on Apple silicon or Intel. Unzip it and move **Printer Simulator.app** to Applications.
-2. Open the app and click **Print receipt**. Look for order **027**, a total of **RM 20.00** and a cut.
-3. Click **Print label**. The same order should show **Olive roll × 2**. Both jobs appear in history.
+On **macOS 13.5 or later** (Apple silicon or Intel), download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/Printer-Simulator-macOS-universal.zip), unzip it and move **Printer Simulator.app** to Applications.
+
+**Homebrew** users can install the same signed release from a Git checkout instead. Run these commands from the repository root and keep the checkout in place for updates.
+
+```sh
+brew tap local/printer-simulator "file://$PWD"
+brew install --cask local/printer-simulator/printer-simulator
+```
+
+1. Open **Printer Simulator** from Applications and click **Print receipt**. Look for order **027**, a total of **RM 20.00** and a cut.
+2. Click **Print label**. The same order should show **Olive roll × 2**. Both jobs appear in history.
 
 The **v1.2.0** universal download is **2.77 MB**. The printing engine runs in Rust and the viewer uses macOS WebKit. No Node.js installation is needed. The app is signed with Developer ID and has a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.2.0/SHA256SUMS.txt).
 
