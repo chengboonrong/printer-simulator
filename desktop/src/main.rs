@@ -2,6 +2,7 @@ use muda::{
     Menu, MenuEvent, MenuItem, PredefinedMenuItem as Standard, Submenu,
     accelerator::{Accelerator, Code, Modifiers},
 };
+use objc2_app_kit::NSWorkspace;
 use printer_simulator::{Engine, network};
 use serde_json::{Value, json};
 use std::error::Error;
@@ -11,12 +12,17 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     window::{Theme, WindowBuilder},
 };
-use wry::{NewWindowResponse, WebView, WebViewBuilder};
+use window_vibrancy::{
+    LiquidGlassOptions, NSGlassEffectViewStyle, NSVisualEffectMaterial, apply_liquid_glass,
+    apply_vibrancy,
+};
+use wry::{NewWindowResponse, PageLoadEvent, WebView, WebViewBuilder};
 
 const TITLE: &str = "Printer Simulator";
 
 #[derive(Debug)]
 enum Action {
+    PageLoaded,
     Menu(String),
     Network(String),
     Status(Value),
@@ -105,6 +111,17 @@ fn display_status(view: &WebView, mut status: Value) {
     let _ = view.evaluate_script(&format!("window.wifiStatus?.({status})"));
 }
 
+fn apply_material(window: &tao::window::Window) -> Result<(), window_vibrancy::Error> {
+    let options = LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular);
+    match apply_liquid_glass(window, options) {
+        Ok(()) | Err(window_vibrancy::Error::UnsupportedPlatformVersion(_)) => {}
+        Err(error) => return Err(error),
+    }
+    // Vibrancy samples behind the window only within the content area. Insert it
+    // below the glass (or alone before macOS 26) and keep the native title bar.
+    apply_vibrancy(window, NSVisualEffectMaterial::Sidebar, None, None)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let events = EventLoopBuilder::<Action>::with_user_event().build();
     let window = WindowBuilder::new()
@@ -115,7 +132,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .build(&events)?;
     let menu = menu(events.create_proxy())?;
     let builder = WebViewBuilder::new()
-        .with_background_color((34, 36, 40, 255))
         .with_incognito(true)
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny);
     let status_events = events.create_proxy();
@@ -126,8 +142,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             let url = format!("http://{}/", engine.http);
             let allowed = url.clone();
             let proxy = events.create_proxy();
+            let page_events = events.create_proxy();
             let view = builder
+                .with_transparent(true)
                 .with_url(&url)
+                .with_on_page_load_handler(move |event, _| {
+                    if matches!(event, PageLoadEvent::Finished) {
+                        let _ = page_events.send_event(Action::PageLoaded);
+                    }
+                })
                 .with_navigation_handler(move |dest| dest == allowed)
                 .with_ipc_handler(move |req| {
                     if req.uri().to_string() == url {
@@ -141,6 +164,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         Err(error) => {
             eprintln!("{error}");
             let view = builder
+                .with_background_color((34, 36, 40, 255))
                 .with_html(
                     "<body style='background:#222428;color:white;font:16px system-ui;padding:40px'>
                      <h2>Could not start the printer</h2>
@@ -151,28 +175,40 @@ fn main() -> Result<(), Box<dyn Error>> {
             (None, view)
         }
     };
+    // Wry replaces the window's content view during build.
+    let has_material = engine.is_some() && apply_material(&window).is_ok();
     events.run(move |event, _, flow| {
         let _ = (&window, &menu);
         *flow = ControlFlow::Wait;
         match event {
+            Event::UserEvent(Action::PageLoaded)
+            | Event::WindowEvent {
+                event: WindowEvent::Focused(true),
+                ..
+            } => {
+                let reduce =
+                    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency();
+                let _ = view.evaluate_script(&format!(
+                    "document.documentElement?.classList.toggle('glass', {})",
+                    has_material && !reduce
+                ));
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => *flow = ControlFlow::Exit,
             Event::LoopDestroyed => drop(engine.take()),
-            Event::UserEvent(action) => match action {
-                Action::Network(request) => {
-                    if let Some(active) = &engine
-                        && let Err(error) = active.send(request)
-                    {
-                        display_status(&view, json!({"error":error.to_string()}));
-                    }
+            Event::UserEvent(Action::Network(request)) => {
+                if let Some(active) = &engine
+                    && let Err(error) = active.send(request)
+                {
+                    display_status(&view, json!({"error":error.to_string()}));
                 }
-                Action::Menu(id) => {
-                    let _ = view.evaluate_script(&format!("window.printerMenu?.({})", json!(id)));
-                }
-                Action::Status(status) => display_status(&view, status),
-            },
+            }
+            Event::UserEvent(Action::Menu(id)) => {
+                let _ = view.evaluate_script(&format!("window.printerMenu?.({})", json!(id)));
+            }
+            Event::UserEvent(Action::Status(status)) => display_status(&view, status),
             _ => {}
         }
     });

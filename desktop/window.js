@@ -3,6 +3,26 @@
 window.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style');
   style.textContent = `
+    @media not (prefers-contrast: more) {
+      html.glass, .glass body { background: transparent; }
+      .glass aside, .glass .toolbar, .glass #printer-tabs {
+        box-shadow: inset 0 1px rgb(255 255 255 / 12%);
+      }
+      .glass aside { background: rgb(30 31 34 / 68%); }
+      .glass header .meta { color: #c2c8d0; }
+      .glass header .badge { color: #92e6ad; }
+      .glass header .badge.warn { color: #ffcd74; }
+      .glass header .badge.err { color: #ffadad; }
+      .glass .toolbar { background: rgb(34 36 40 / 68%); }
+      .glass #phase:not(.busy) { color: #d0d6dd; }
+      .glass #printer-tabs { background: rgb(27 29 33 / 66%); }
+      .glass #list { background: #1e1f22; }
+      .glass #wifi, .glass #printers {
+        background: rgb(34 36 40 / 82%);
+        -webkit-backdrop-filter: blur(16px) saturate(140%);
+        backdrop-filter: blur(16px) saturate(140%);
+      }
+    }
     #wifi-panel { padding: 8px 14px; border-bottom: 1px solid #383a40; }
     #wifi-open { display: flex; align-items: center; width: 100%; padding: 5px 0;
       background: transparent; gap: 8px; font-weight: 550; }
