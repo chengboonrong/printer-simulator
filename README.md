@@ -41,6 +41,10 @@ node src/start.mjs
 
 On macOS the viewer opens automatically. You can also double-click [Start TM-L100.command](Start%20TM-L100.command) in Finder. For a manual launch, run `node src/start.mjs --no-open` and open the URL it prints, usually `http://127.0.0.1:18100/`. Keep Terminal open and press **Control-C** to stop.
 
+### Viewer guide (source builds)
+
+In the local browser viewer or a Mac app built from this checkout, choose **Tour** beside **Logs** for a walkthrough. Use **Next** and **Back**, or the arrow keys. Press **Esc** to leave at any time. Choose **Hints** to show clickable dots on individual controls. Choose it again to hide them. Both work offline.
+
 ## Multiple printers
 
 Open **Printers** in the live viewer or **Printer → Manage Printers…** in the Mac app. Start with **Counter**, then enter **Kitchen** and click **Add printer**. Repeat for **Packing**. You can try the samples immediately, without changing any network settings.
@@ -158,6 +162,15 @@ This independent project implements a subset of ESC/POS with selected Epson TM-L
 - Native QR and barcode commands show their payloads as placeholders. Rasterized codes display as image pixels.
 - AirPrint, Bluetooth printing, ZPL and TSPL are outside the simulator's scope.
 - Verify physical margins, heat, cutter timing, adhesive stock and scan quality on the target hardware. This project is unaffiliated with Epson.
+
+## System architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/architecture-dark.png">
+  <img src="docs/media/architecture.png" alt="ESC/POS jobs travel over TCP to the parser and printer history. The local API streams updates to a shared viewer in macOS WebKit or a browser.">
+</picture>
+
+[Open the offline diagram and notes](docs/architecture.html) · [Light PNG](docs/media/architecture.png) · [Dark PNG](docs/media/architecture-dark.png)
 
 ## Develop and test
 

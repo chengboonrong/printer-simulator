@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { LIVE_VIEW_CSS, LIVE_VIEW_HTML } from './live-view.ts';
 import { PRINTER_CSS, PRINTER_DIALOG, PRINTER_SCRIPT } from './printer-controls.ts';
 import { COMPOSER_BUTTON, COMPOSER_CSS, COMPOSER_HTML, COMPOSER_SCRIPT } from './composer.ts';
+
+function asset(path: string) {
+  return readFileSync(new URL(path, import.meta.url), 'utf8');
+}
 
 export const UI_HTML = /* html */ `<!DOCTYPE html>
 <html lang="en">
@@ -123,6 +128,28 @@ export const UI_HTML = /* html */ `<!DOCTYPE html>
   ${LIVE_VIEW_CSS}
   ${COMPOSER_CSS}
   ${PRINTER_CSS}
+  ${asset('./vendor/driver.js/driver.css')}
+  ${asset('./vendor/driver.js/hints.css')}
+  aside footer { gap: 6px; }
+  aside footer button { padding-inline: 8px; white-space: nowrap; }
+  #tour { margin-left: auto; color: #b4e4cf; }
+  #hints[aria-pressed=true] { background: #b4e4cf; color: #16392c; }
+  .driver-hint { --driver-hint-color: #89efc2; --driver-hint-size: 21px; }
+  .driver-hint-dot { box-shadow: 0 0 0 2px #16392c; }
+  .driver-hint:focus-visible { outline: 2px solid white; border-radius: 50%; }
+  .driver-popover { --driver-popover-font-family: system-ui, sans-serif; border-radius: 10px;
+    padding: 18px; max-width: min(310px, 94vw); }
+  .driver-popover-title { font-size: 16px; padding-right: 14px; }
+  .driver-popover-description { font-size: 13px; color: #404249; }
+  .driver-popover-close-btn { color: #555960; }
+  .driver-popover-footer-btn { padding: 7px 12px; border-radius: 5px; font-weight: 600; }
+  .driver-popover-next-btn { background: #205942; color: white; border-color: #205942; }
+  .driver-popover-next-btn:is(:hover, :focus-visible) { background: #16392c; }
+  .driver-popover button:focus-visible { outline: 2px solid #205942; outline-offset: 1px; }
+  @media (max-width: 760px) {
+    aside footer { gap: 4px; padding-inline: 6px; }
+    aside footer button { padding-inline: 5px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -562,6 +589,9 @@ logsBtn.onclick = async () => {
 };
 ${PRINTER_SCRIPT}
 </script>
+<script>${asset('./vendor/driver.js/driver.js.iife.js')}</script>
+<script>${asset('./vendor/driver.js/hints.iife.js')}</script>
+<script>${asset('./tutorial.js')}</script>
 </body>
 </html>
 `;

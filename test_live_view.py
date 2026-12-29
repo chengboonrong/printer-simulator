@@ -23,6 +23,43 @@ process.stdin.resume().once('end', () => app.stop());
 """
 
 
+def check_tutorial(page):
+    expect(page.locator('#manage-printers')).to_be_visible()
+    expect(page.locator('#tests')).to_be_visible()
+    page.emulate_media(reduced_motion='reduce')
+    popover = page.locator('.driver-popover')
+    tour = page.get_by_role('button', name='Tour', exact=True)
+    hints = page.locator('#hints')
+    expect(popover).to_have_count(0)
+    tour.click()
+    expect(popover).to_contain_text('Try order 027')
+    page.keyboard.press('ArrowRight', delay=80)
+    expect(popover).to_contain_text('Review a job')
+    page.keyboard.press('ArrowLeft', delay=80)
+    expect(popover).to_contain_text('Try order 027')
+    page.keyboard.press('Escape', delay=80)
+    expect(popover).to_have_count(0)
+    expect(tour).to_be_focused()
+
+    hints.click()
+    beacon = page.get_by_role('button', name='Print your own design')
+    beacon.click()
+    expect(popover).to_contain_text('Combine text and images')
+    popover.get_by_text('Got it').click()
+    expect(beacon).to_have_count(0)
+    hints.click()
+    expect(page.locator('.driver-hint')).to_have_count(0)
+    tour.click()
+    for _ in range(6):
+        popover.get_by_text('Next', exact=True).click()
+    expect(popover).to_contain_text('Add another station')
+    popover.get_by_text('Finish').click()
+    expect(popover).to_have_count(0)
+    expect(page.locator('.item')).to_have_count(0)
+    expect(page.locator('#printer')).to_have_attribute('aria-expanded', 'false')
+    page.emulate_media(reduced_motion='no-preference')
+
+
 def check(page, url, port):
     def send(data):
         with socket.create_connection(('127.0.0.1', port), timeout=3) as client:
@@ -36,6 +73,7 @@ def check(page, url, port):
                                arg=name, timeout=6000)
 
     page.goto(url, wait_until='domcontentloaded')
+    check_tutorial(page)
     page.locator('#speed').select_option('0.5')
     page.get_by_role('button', name='Print receipt').click()
     phase('feed')
