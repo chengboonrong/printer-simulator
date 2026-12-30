@@ -253,6 +253,44 @@ def check_wifi(browser, url):
     page.close()
 
 
+def check_update(browser, url):
+    page = browser.new_page(viewport={'width': 1150, 'height': 780})
+    reply = {'json': {'tag_name': 'v1.10.0'}}
+    page.route('https://api.github.com/**', lambda route: route.fulfill(**reply))
+    page.add_init_script("""window.sent = []; window.appVersion = '1.9.2';
+        window.ipc = {postMessage: msg => window.sent.push(msg)};""")
+    page.add_init_script(path=HERE / 'desktop/window.js')
+    page.goto(url, wait_until='domcontentloaded')
+    notice, message = page.locator('#update-open'), page.locator('#update-message')
+    expect(notice).to_have_text('Version 1.10.0 is available')
+    expect(page.locator('#update')).to_be_hidden()
+    notice.click()
+    expect(message).to_contain_text('You have 1.9.2')
+    page.click('#update-download')
+    assert page.evaluate('window.sent.at(-1)') == 'download'
+
+    def check_from_menu(**answer):
+        reply.clear()
+        reply.update(answer)
+        page.evaluate("window.printerMenu('update')")
+
+    check_from_menu(status=500)
+    expect(message).to_contain_text('Could not check')
+    page.click('#update-close')
+    notice.click()
+    expect(message).to_contain_text('You have 1.9.2')
+    page.click('#update-close')
+    for tag in 'v1.9.2', 'v1.8.9', 'v0.10.3':
+        check_from_menu(json={'tag_name': tag})
+        expect(message).to_contain_text('is up to date')
+        expect(page.locator('#update-download')).to_be_hidden()
+        page.click('#update-close')
+        expect(notice).to_be_hidden()
+    check_from_menu(json={'tag_name': '<b>v9</b>'})
+    expect(message).to_contain_text('Could not check')
+    page.close()
+
+
 def check_remove_printer(page):
     page.click('#manage-printers')
     kitchen = page.locator('.managed-printer').filter(has_text='Kitchen')
@@ -434,6 +472,7 @@ def test_live_view():
                     check_composer(page, url)
                     check_printers(page, url)
                     check_wifi(browser, url)
+                    check_update(browser, url)
                     check_remove_printer(page)
                     check_a11y_and_responsive(browser, url)
                     check_docs(browser)

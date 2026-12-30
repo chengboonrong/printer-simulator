@@ -5,7 +5,7 @@ use muda::{
 use objc2_app_kit::NSWorkspace;
 use printer_simulator::{Engine, network};
 use serde_json::{Value, json};
-use std::error::Error;
+use std::{error::Error, process::Command};
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
@@ -19,6 +19,7 @@ use window_vibrancy::{
 use wry::{NewWindowResponse, PageLoadEvent, WebView, WebViewBuilder};
 
 const TITLE: &str = "Printer Simulator";
+const DOWNLOAD_PAGE: &str = "https://github.com/chengboonrong/printer-simulator/releases/latest";
 
 #[derive(Debug)]
 enum Action {
@@ -42,6 +43,7 @@ fn menu(proxy: EventLoopProxy<Action>) -> muda::Result<Menu> {
         true,
         &[
             &Standard::about(None, None),
+            &MenuItem::with_id("update", "Check for Updates…", true, None),
             &Standard::separator(),
             &shortcut("wifi", "Wi-Fi Settings…", Code::Comma),
             &Standard::separator(),
@@ -153,10 +155,21 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
                 .with_navigation_handler(move |dest| dest == allowed)
                 .with_ipc_handler(move |req| {
-                    if req.uri().to_string() == url {
+                    if req.uri().to_string() != url {
+                        return;
+                    }
+                    if req.body() == "download" {
+                        // The page never chooses the address.
+                        let _ = Command::new("/usr/bin/open").arg(DOWNLOAD_PAGE).status();
+                    } else {
                         let _ = proxy.send_event(Action::Network(req.into_body()));
                     }
                 })
+                .with_initialization_script(concat!(
+                    "window.appVersion = '",
+                    env!("CARGO_PKG_VERSION"),
+                    "';"
+                ))
                 .with_initialization_script(include_str!("../window.js"))
                 .build(&window)?;
             (Some(engine), view)

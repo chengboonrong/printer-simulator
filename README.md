@@ -41,6 +41,10 @@ node src/start.mjs
 
 On macOS the viewer opens automatically. You can also double-click [Start TM-L100.command](Start%20TM-L100.command) in Finder. For a manual launch, run `node src/start.mjs --no-open` and open the URL it prints, usually `http://127.0.0.1:18100/`. Keep Terminal open and press **Control-C** to stop.
 
+### Update checks (source builds)
+
+A Mac app built from this checkout asks GitHub for the latest release number each time it opens and shows a notice in the sidebar when a newer version is out. Choose **Printer Simulator > Check for Updates…** to check at any time. **Download** opens the release page in your browser. The app never installs updates itself. GitHub sees your IP address, as with any web request, and the app sends no print or printer data. Without a connection, the check on opening is skipped silently.
+
 ### Viewer guide (source builds)
 
 In the local browser viewer or a Mac app built from this checkout, choose **Tour** beside **Logs** for a walkthrough. Use **Next** and **Back**, or the arrow keys. Press **Esc** to leave at any time. Choose **Hints** to show clickable dots on individual controls. Choose it again to hide them. Both work offline.
