@@ -33,6 +33,8 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       .glass header .meta, .glass header .gear, .glass #wifi-indicator,
       .glass #guide p, .glass #phase:not(.busy) { color: #e1e6ec; }
+      .glass #feedback { color: #b4e4cf; }
+      .glass #feedback.error { color: #ffc4b5; }
       .glass header .badge { color: #92e6ad; background: #143d2bd9; }
       .glass header .badge.warn { color: #ffcd74; background: #493413d9; }
       .glass header .badge.err { color: #ffadad; background: #522526d9; }
