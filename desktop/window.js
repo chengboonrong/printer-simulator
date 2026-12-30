@@ -1,26 +1,47 @@
 // Only the bundled WKWebView receives this UI. LAN print clients never receive
 // the viewer, printer controls, or the private native message channel.
 window.addEventListener('DOMContentLoaded', () => {
+  // Skip WebKit's shadow buffers while the window is fully obscured.
+  // Keep the printer layout and incoming jobs live for the next visible frame.
+  const syncVisibility = () => document.documentElement.classList.toggle('occluded', document.hidden);
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
+
   const style = document.createElement('style');
   style.textContent = `
+    .occluded #main :is(.chassis, .slot, .stub, .paper),
+    .occluded #main .chassis::before, .occluded #main .indicators span::before {
+      box-shadow: none;
+    }
     @media not (prefers-contrast: more) {
+      /* Draw the printer's fine edges without allocating a blur for each one. */
+      .glass .chassis::before {
+        box-shadow: inset 0 1px #ffffff40, inset 0 -1px #0007, 0 2px #0e0f11, 0 3px #ffffff14;
+      }
+      .glass .slot { box-shadow: 0 -2px #202328, 0 1px #777b7f, 0 0 0 5px #1d2024, 0 1px 0 6px #686c71; }
+      .glass .stub { box-shadow: none; }
+      .glass .cutter { box-shadow: 0 1px #0008; }
+      .glass .face { text-shadow: 0 1px #111; }
+      .glass .indicators span::before { box-shadow: inset 0 1px #07080a, 0 1px #727578; }
+      .glass .device:not([data-state="disconnected"]) .power::before {
+        box-shadow: 0 0 0 1px #73f7b845, 0 0 0 3px #6affb214, inset 0 1px #d5fae3;
+      }
       html.glass, .glass body { background: transparent; }
       .glass aside, .glass .toolbar, .glass #printer-tabs {
-        box-shadow: inset 0 1px rgb(255 255 255 / 12%);
+        background: rgb(14 16 22 / 32%);
+        box-shadow: inset 0 1px rgb(255 255 255 / 24%);
       }
-      .glass aside { background: rgb(30 31 34 / 68%); }
-      .glass header .meta { color: #c2c8d0; }
-      .glass header .badge { color: #92e6ad; }
-      .glass header .badge.warn { color: #ffcd74; }
-      .glass header .badge.err { color: #ffadad; }
-      .glass .toolbar { background: rgb(34 36 40 / 68%); }
-      .glass #phase:not(.busy) { color: #d0d6dd; }
-      .glass #printer-tabs { background: rgb(27 29 33 / 66%); }
+      .glass header .meta, .glass header .gear, .glass #wifi-indicator,
+      .glass #guide p, .glass #phase:not(.busy) { color: #e1e6ec; }
+      .glass header .badge { color: #92e6ad; background: #143d2bd9; }
+      .glass header .badge.warn { color: #ffcd74; background: #493413d9; }
+      .glass header .badge.err { color: #ffadad; background: #522526d9; }
+      .glass .tools button:disabled { opacity: .68; }
       .glass #list { background: #1e1f22; }
       .glass #wifi, .glass #printers {
-        background: rgb(34 36 40 / 82%);
-        -webkit-backdrop-filter: blur(16px) saturate(140%);
-        backdrop-filter: blur(16px) saturate(140%);
+        background: rgb(34 36 40 / 60%);
+        -webkit-backdrop-filter: blur(16px) saturate(170%);
+        backdrop-filter: blur(16px) saturate(170%);
       }
     }
     #wifi-panel { padding: 8px 14px; border-bottom: 1px solid #383a40; }
