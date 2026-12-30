@@ -1,8 +1,12 @@
-"""Collect notices from the locked macOS build, including sources for MPL crates."""
+"""Collect notices from the locked macOS build, including sources for MPL crates.
+
+Many crates ship the same license file. Print each distinct text once and refer to it by crate.
+"""
 import json
 from pathlib import Path
 import sys
 
+printed = {}
 for package in json.load(sys.stdin)["packages"]:
     if not package["source"]:
         continue
@@ -22,4 +26,8 @@ for package in json.load(sys.stdin)["packages"]:
     if not texts:
         raise RuntimeError(f"No license for {name} {version}")
     for text in texts:
-        print(text.read_text(encoding="utf-8"))
+        body = text.read_text(encoding="utf-8")
+        source = f"{name} {version}, {text.name}"
+        first = printed.setdefault(body.strip(), source)
+        print(f"\n[{text.name}]")
+        print(body if first == source else f"Same text as printed above for {first}.")
