@@ -256,7 +256,9 @@ def check_wifi(browser, url):
 def check_update(browser, url):
     page = browser.new_page(viewport={'width': 1150, 'height': 780})
     reply = {'json': {'tag_name': 'v1.10.0'}}
-    page.route('https://api.github.com/**', lambda route: route.fulfill(**reply))
+    held = []
+    page.route('https://api.github.com/**', lambda route:
+               held.append(route) if reply.get('hold') else route.fulfill(**reply))
     page.add_init_script("""window.sent = []; window.appVersion = '1.9.2';
         window.ipc = {postMessage: msg => window.sent.push(msg)};""")
     page.add_init_script(path=HERE / 'desktop/window.js')
@@ -286,8 +288,30 @@ def check_update(browser, url):
         expect(page.locator('#update-download')).to_be_hidden()
         page.click('#update-close')
         expect(notice).to_be_hidden()
-    check_from_menu(json={'tag_name': '<b>v9</b>'})
-    expect(message).to_contain_text('Could not check')
+    for tag in '<b>v9</b>', ['v9.0.0'], None:
+        check_from_menu(json={'tag_name': tag})
+        expect(message).to_contain_text('Could not check')
+        page.click('#update-close')
+        expect(notice).to_be_hidden()
+
+    # A slow earlier check must not replace a later result.
+    check_from_menu(hold=True)
+    expect(message).to_contain_text('Checking')
+    page.click('#update-close')
+    check_from_menu(json={'tag_name': 'v2.0.0'})
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    held[0].fulfill(json={'tag_name': 'v1.0.0'})
+    page.wait_for_timeout(200)
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    expect(notice).to_be_visible()
+    page.click('#update-close')
+
+    # The dialog stays usable when opened during the tour.
+    page.click('#tour')
+    expect(page.locator('.driver-popover')).to_be_visible()
+    check_from_menu(json={'tag_name': 'v2.0.0'})
+    page.click('#update-download')
+    expect(page.locator('#update')).to_be_hidden()
     page.close()
 
 

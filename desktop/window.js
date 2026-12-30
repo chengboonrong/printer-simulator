@@ -95,6 +95,8 @@ window.addEventListener('DOMContentLoaded', () => {
     #update div { display:flex; justify-content:flex-end; gap:8px; }
     #update button { padding:8px 14px; border-radius:6px; font-weight:550; }
     #update-download { color:#16392c; background:#b4e4cf; }
+    /* The tour turns off pointer events for everything outside its popover. */
+    .driver-active dialog[open], .driver-active dialog[open] * { pointer-events:auto; }
     @media (max-width: 760px) and (orientation: portrait) {
       body:has(#wifi-panel) { grid-template-rows: auto auto auto auto minmax(0, 1fr) 54px auto; }
       #wifi-panel { grid-area: 3 / 1 / 4 / -1; background: #1e1f22; padding: 6px 14px; }
@@ -290,14 +292,17 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!update.open) update.showModal();
   }
   // Read only the public release number. A quiet check reports nothing but a newer version.
+  let checks = 0;
   async function checkUpdate(quiet) {
+    const check = ++checks;
     let text;
     try {
       const response = await fetch('https://api.github.com/repos/chengboonrong/printer-simulator/releases/latest',
         { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      const numbers = version => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version).slice(1).map(Number);
+      const numbers = version => version.match(/^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/).slice(1).map(Number);
       const latest = numbers((await response.json()).tag_name);
+      if (check !== checks) return;
       const current = numbers(window.appVersion);
       const changed = latest.findIndex((n, i) => n !== current[i]);
       const newer = changed >= 0 && latest[changed] > current[changed];
@@ -311,7 +316,7 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch {
       text = 'Could not check for updates. Check your internet connection and try again.';
     }
-    if (!quiet && update.open) showUpdate(text);
+    if (!quiet && check === checks && update.open) showUpdate(text);
   }
   updateNotice.onclick = () => showUpdate(updateNotice.dataset.text);
   document.querySelector('#update-close').onclick = () => update.close();
