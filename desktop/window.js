@@ -9,7 +9,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const style = document.createElement('style');
   style.textContent = `
-    .occluded #main :is(.chassis, .slot, .stub, .paper),
+    .occluded #main :is(.chassis, .slot, .cutter, .stub, .paper),
     .occluded #main .chassis::before, .occluded #main .indicators span::before {
       box-shadow: none;
     }
@@ -39,6 +39,7 @@ window.addEventListener('DOMContentLoaded', () => {
       .glass header .badge.warn { color: #ffcd74; background: #493413d9; }
       .glass header .badge.err { color: #ffadad; background: #522526d9; }
       .glass .tools button:disabled { opacity: .68; }
+      .glass #wifi-open:disabled { opacity: .9; }
       .glass #list { background: #1e1f22; }
       .glass #wifi, .glass #printers {
         background: rgb(34 36 40 / 60%);
