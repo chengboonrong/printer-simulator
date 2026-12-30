@@ -253,6 +253,79 @@ def check_wifi(browser, url):
     page.close()
 
 
+def check_update(browser, url):
+    page = browser.new_page(viewport={'width': 1150, 'height': 780})
+    reply = {'json': {'tag_name': 'v1.10.0'}}
+    held = []
+    page.route('https://api.github.com/**', lambda route:
+               held.append(route) if reply.get('hold') else route.fulfill(**reply))
+    page.add_init_script("""window.sent = []; window.appVersion = '1.9.2';
+        window.ipc = {postMessage: msg => window.sent.push(msg)};""")
+    page.add_init_script(path=HERE / 'desktop/window.js')
+    page.goto(url, wait_until='domcontentloaded')
+    notice, message = page.locator('#update-open'), page.locator('#update-message')
+    expect(notice).to_have_text('Version 1.10.0 is available')
+    expect(page.locator('#update')).to_be_hidden()
+    notice.click()
+    expect(message).to_contain_text('You have 1.9.2')
+    page.click('#update-download')
+    assert page.evaluate('window.sent.at(-1)') == 'download'
+
+    def check_from_menu(**answer):
+        reply.clear()
+        reply.update(answer)
+        page.evaluate("window.printerMenu('update')")
+
+    check_from_menu(status=500)
+    expect(message).to_contain_text('Could not check')
+    page.click('#update-close')
+    notice.click()
+    expect(message).to_contain_text('You have 1.9.2')
+    page.click('#update-close')
+    for tag in 'v1.9.2', 'v1.8.9', 'v0.10.3':
+        check_from_menu(json={'tag_name': tag})
+        expect(message).to_contain_text('is up to date')
+        expect(page.locator('#update-download')).to_be_hidden()
+        page.click('#update-close')
+        expect(notice).to_be_hidden()
+    for tag in '<b>v9</b>', ['v9.0.0'], None:
+        check_from_menu(json={'tag_name': tag})
+        expect(message).to_contain_text('Could not check')
+        page.click('#update-close')
+        expect(notice).to_be_hidden()
+
+    # A slow earlier check must not replace a later result.
+    check_from_menu(hold=True)
+    expect(message).to_contain_text('Checking')
+    page.click('#update-close')
+    check_from_menu(json={'tag_name': 'v2.0.0'})
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    held[0].fulfill(json={'tag_name': 'v1.0.0'})
+    page.wait_for_timeout(200)
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    expect(notice).to_be_visible()
+    page.click('#update-close')
+
+    # Opening the notice also outranks a check that is still waiting.
+    check_from_menu(hold=True)
+    page.click('#update-close')
+    notice.click()
+    held[1].abort()
+    page.wait_for_timeout(200)
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    page.click('#update-close')
+
+    # A menu command ends the tour, which would block the dialog.
+    page.click('#tour')
+    expect(page.locator('.driver-popover')).to_be_visible()
+    check_from_menu(json={'tag_name': 'v2.0.0'})
+    expect(page.locator('.driver-popover')).to_have_count(0)
+    expect(page.locator('#update-close')).to_be_focused()
+    page.click('#update-download')
+    expect(page.locator('#update')).to_be_hidden()
+    page.close()
+
+
 def check_remove_printer(page):
     page.click('#manage-printers')
     kitchen = page.locator('.managed-printer').filter(has_text='Kitchen')
@@ -434,6 +507,7 @@ def test_live_view():
                     check_composer(page, url)
                     check_printers(page, url)
                     check_wifi(browser, url)
+                    check_update(browser, url)
                     check_remove_printer(page)
                     check_a11y_and_responsive(browser, url)
                     check_docs(browser)

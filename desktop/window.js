@@ -85,6 +85,16 @@ window.addEventListener('DOMContentLoaded', () => {
     #wifi-actions button { padding:8px 14px; border-radius:6px; font-weight:550; }
     #wifi-submit { color:#16392c; background:#b4e4cf; }
     #wifi-submit.stop { color:#fff; background:#87453b; }
+    #update-open { width:100%; margin:4px 0; padding:7px 10px; text-align:left; font-weight:550;
+      color:#c1ebd8; background:#303936; border:1px solid #527064; }
+    #update { color-scheme:dark; width:min(380px,90vw); padding:22px; background:#222428;
+      color:#eff0f1; border:1px solid #50545b; border-radius:12px; box-shadow:0 18px 50px #0007; }
+    #update::backdrop { background:#08090ca6; }
+    #update h2 { font-size:18px; margin:0; }
+    #update p { font-size:13px; line-height:1.55; color:#c6cbd1; margin:8px 0 18px; }
+    #update div { display:flex; justify-content:flex-end; gap:8px; }
+    #update button { padding:8px 14px; border-radius:6px; font-weight:550; }
+    #update-download { color:#16392c; background:#b4e4cf; }
     @media (max-width: 760px) and (orientation: portrait) {
       body:has(#wifi-panel) { grid-template-rows: auto auto auto auto minmax(0, 1fr) 54px auto; }
       #wifi-panel { grid-area: 3 / 1 / 4 / -1; background: #1e1f22; padding: 6px 14px; }
@@ -108,6 +118,7 @@ window.addEventListener('DOMContentLoaded', () => {
           stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
       </button>
       <p id="wifi-address"></p>
+      <button id="update-open" aria-haspopup="dialog" hidden></button>
     </section>`);
   document.body.insertAdjacentHTML('beforeend', `
     <dialog id="wifi" aria-labelledby="wifi-title">
@@ -134,6 +145,14 @@ window.addEventListener('DOMContentLoaded', () => {
           <button type="submit" id="wifi-submit">Start sharing</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="update" aria-labelledby="update-title">
+      <h2 id="update-title">Software update</h2>
+      <p id="update-message" role="status"></p>
+      <div>
+        <button id="update-close">Close</button>
+        <button id="update-download" hidden>Download</button>
+      </div>
     </dialog>`);
   const dialog = document.querySelector('#wifi');
   const open = document.querySelector('#wifi-open');
@@ -261,11 +280,59 @@ window.addEventListener('DOMContentLoaded', () => {
     submit.disabled = true;
     send(enabled ? 'disable' : JSON.stringify({client: peer.value.trim(), addresses: assigned}));
   };
+
+  const update = document.querySelector('#update');
+  const updateNotice = document.querySelector('#update-open');
+  const download = document.querySelector('#update-download');
+  function showUpdate(text) {
+    document.querySelector('#update-message').textContent = text;
+    download.hidden = updateNotice.hidden;
+    if (!update.open) update.showModal();
+  }
+  // Read only the public release number. A quiet check reports nothing but a newer version.
+  let checks = 0;
+  async function checkUpdate(quiet) {
+    const check = ++checks;
+    let text;
+    try {
+      const response = await fetch('https://api.github.com/repos/chengboonrong/printer-simulator/releases/latest',
+        { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const numbers = version => version.match(/^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/).slice(1).map(Number);
+      const latest = numbers((await response.json()).tag_name);
+      if (check !== checks) return;
+      const current = numbers(window.appVersion);
+      const changed = latest.findIndex((n, i) => n !== current[i]);
+      const newer = changed >= 0 && latest[changed] > current[changed];
+      updateNotice.hidden = !newer;
+      updateNotice.textContent = 'Version ' + latest.join('.') + ' is available';
+      text = newer
+        ? 'Version ' + latest.join('.') + ' is available. You have ' + window.appVersion +
+          '. Download opens the release page in your browser.'
+        : 'Printer Simulator ' + window.appVersion + ' is up to date.';
+      updateNotice.dataset.text = text;
+    } catch {
+      text = 'Could not check for updates. Check your internet connection and try again.';
+    }
+    if (!quiet && check === checks && update.open) showUpdate(text);
+  }
+  updateNotice.onclick = () => { checks++; showUpdate(updateNotice.dataset.text); };
+  document.querySelector('#update-close').onclick = () => update.close();
+  download.onclick = () => { send('download'); update.close(); };
+
   window.printerMenu = name => {
+    // The tour blocks the mouse and Tab key outside its popover, so end it first.
+    document.querySelector('.driver-popover-close-btn')?.click();
     if (document.querySelector('dialog[open]')) return;
+    if (name === 'update') {
+      showUpdate('Checking for updates…');
+      checkUpdate();
+      return;
+    }
     const selector = { printers: '#manage-printers', compose: '#compose', wifi: '#wifi-open', receipt: '[data-test=receipt]',
       label: '[data-test=label]', replay: '#replay', logs: '#toggle-logs' }[name];
     if (selector) document.querySelector(selector).click();
   };
   send('status');
+  if (window.appVersion) checkUpdate(true);
 });

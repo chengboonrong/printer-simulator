@@ -2,7 +2,7 @@
 
 **Test ESC/POS receipts and TM-L100 labels on your Mac.** Send one order to the counter, kitchen and packing station. Give each printer its own IP on TCP port 9100, watch the paper feed and cut, and see how your point-of-sale app handles an empty roll.
 
-[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.3.0/Printer-Simulator-macOS-universal.zip) · [Install with Homebrew](#mac-app) · [Set up multiple printers](#multiple-printers)
+[Try the interactive demo](https://chengboonrong.github.io/printer-simulator/) · [Watch the 23-second intro](https://chengboonrong.github.io/printer-simulator/#film) · [Download for macOS](https://github.com/chengboonrong/printer-simulator/releases/download/v1.4.0/Printer-Simulator-macOS-universal.zip) · [Install with Homebrew](#mac-app) · [Set up multiple printers](#multiple-printers)
 
 [![Watch the introduction. A virtual TM-L100 prints a receipt and a matching label for North Pier Bakery order 027.](docs/media/intro-cover.jpg)](https://chengboonrong.github.io/printer-simulator/#film)
 
@@ -20,14 +20,14 @@ Printer Simulator runs on **macOS 13.5 or later** on Apple silicon and Intel Mac
 brew install --cask chengboonrong/tap/printer-simulator
 ```
 
-To install manually, download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.3.0/Printer-Simulator-macOS-universal.zip), unzip it and move **Printer Simulator.app** to Applications.
+To install manually, download the [universal ZIP](https://github.com/chengboonrong/printer-simulator/releases/download/v1.4.0/Printer-Simulator-macOS-universal.zip), unzip it and move **Printer Simulator.app** to Applications.
 
 1. Open **Printer Simulator** from Applications and click **Print receipt**. Look for order **027**, a total of **RM 20.00** and a cut.
 2. Click **Print label**. The same order should show **Olive roll × 2**. Both jobs appear in history.
 
-The **v1.3.0** universal download is **2.84 MB**. The printing engine runs in Rust and the viewer uses macOS WebKit. No Node.js installation is needed. The app is signed with Developer ID and has a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.3.0/SHA256SUMS.txt).
+The **v1.4.0** universal download is **2.86 MB**. The printing engine runs in Rust and the viewer uses macOS WebKit. No Node.js installation is needed. The app is signed with Developer ID and has a stapled Apple notarization ticket. macOS may [ask you to confirm the first launch](https://support.apple.com/en-us/102445). You can also [verify the ZIP's SHA-256 checksum](https://github.com/chengboonrong/printer-simulator/releases/download/v1.4.0/SHA256SUMS.txt).
 
-On an M1 Max, v1.3.0 used **75.1 MB at idle** and **76.1 MB after 120 jobs on 12 printers**. That includes WebKit. See the [memory benchmark](desktop/BENCHMARK.md) for earlier versions, large-image tests and individual readings.
+On an M1 Max, v1.4.0 used **74.6 MB at idle** and **83.1 MB after 120 jobs on 12 printers**. That includes WebKit. See the [memory benchmark](desktop/BENCHMARK.md) for earlier versions, large-image tests and individual readings.
 
 ### Browser viewer
 
@@ -41,9 +41,13 @@ node src/start.mjs
 
 On macOS the viewer opens automatically. You can also double-click [Start TM-L100.command](Start%20TM-L100.command) in Finder. For a manual launch, run `node src/start.mjs --no-open` and open the URL it prints, usually `http://127.0.0.1:18100/`. Keep Terminal open and press **Control-C** to stop.
 
-### Viewer guide (source builds)
+### Update checks
 
-In the local browser viewer or a Mac app built from this checkout, choose **Tour** beside **Logs** for a walkthrough. Use **Next** and **Back**, or the arrow keys. Press **Esc** to leave at any time. Choose **Hints** to show clickable dots on individual controls. Choose it again to hide them. Both work offline.
+From version 1.4.0, the Mac app asks GitHub for the latest release number each time it opens and shows a notice in the sidebar when a newer version is out. Choose **Printer Simulator > Check for Updates…** to check at any time. **Download** opens the release page in your browser. The app never installs updates itself. GitHub sees your IP address, as with any web request, and the app sends no print or printer data. Without a connection, the check on opening is skipped silently.
+
+### Viewer guide
+
+In the local browser viewer or the Mac app, choose **Tour** beside **Logs** for a walkthrough. Use **Next** and **Back**, or the arrow keys. Press **Esc** to leave at any time. Choose **Hints** to show clickable dots on individual controls. Choose it again to hide them. Both work offline.
 
 ## Multiple printers
 
