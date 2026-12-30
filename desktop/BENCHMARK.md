@@ -2,6 +2,20 @@
 
 Printer Simulator 1.2.0 runs the ESC/POS engine and local viewer server inside the Rust application. Version 1.1.0 started a bundled Node.js helper. Both use the same WebKit viewer.
 
+## Version 1.3.0
+
+Version 1.3.0 adds native macOS glass and the viewer tour. These are medians from three background launches of the notarized universal app on the same M1 Max Mac, counting the app and its WebKit WebContent, GPU and Networking processes as below.
+
+| Workload | 1.3.0 | Individual readings |
+| --- | ---: | --- |
+| 1 printer, idle | 75.1 MB | 75.1, 75.5, 75.1 |
+| 3 printers, idle | 74.6 MB | 74.3, 74.7, 74.6 |
+| 12 printers, 120 sample jobs | 76.1 MB | 75.9, 76.5, 76.1 |
+
+Two macOS helper processes add about 7.8 MB if counted; 1.2.0 starts them too. The large-image workloads were not repeated. The app is **7.50 MB** and the ZIP is **2.84 MB**.
+
+The sections below compare 1.2.0 with 1.1.0.
+
 ## Whole-app memory
 
 Each value is the median of three launches of the signed universal app on one Apple M1 Max Mac with 64 GB of memory running macOS 27.3. The viewer stayed on the Counter tab in the background. The figures measure memory after each workload. Startup and animation peaks can be higher.
