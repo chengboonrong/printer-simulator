@@ -306,10 +306,21 @@ def check_update(browser, url):
     expect(notice).to_be_visible()
     page.click('#update-close')
 
-    # The dialog stays usable when opened during the tour.
+    # Opening the notice also outranks a check that is still waiting.
+    check_from_menu(hold=True)
+    page.click('#update-close')
+    notice.click()
+    held[1].abort()
+    page.wait_for_timeout(200)
+    expect(message).to_contain_text('Version 2.0.0 is available')
+    page.click('#update-close')
+
+    # A menu command ends the tour, which would block the dialog.
     page.click('#tour')
     expect(page.locator('.driver-popover')).to_be_visible()
     check_from_menu(json={'tag_name': 'v2.0.0'})
+    expect(page.locator('.driver-popover')).to_have_count(0)
+    expect(page.locator('#update-close')).to_be_focused()
     page.click('#update-download')
     expect(page.locator('#update')).to_be_hidden()
     page.close()

@@ -95,8 +95,6 @@ window.addEventListener('DOMContentLoaded', () => {
     #update div { display:flex; justify-content:flex-end; gap:8px; }
     #update button { padding:8px 14px; border-radius:6px; font-weight:550; }
     #update-download { color:#16392c; background:#b4e4cf; }
-    /* The tour turns off pointer events for everything outside its popover. */
-    .driver-active dialog[open], .driver-active dialog[open] * { pointer-events:auto; }
     @media (max-width: 760px) and (orientation: portrait) {
       body:has(#wifi-panel) { grid-template-rows: auto auto auto auto minmax(0, 1fr) 54px auto; }
       #wifi-panel { grid-area: 3 / 1 / 4 / -1; background: #1e1f22; padding: 6px 14px; }
@@ -318,11 +316,13 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     if (!quiet && check === checks && update.open) showUpdate(text);
   }
-  updateNotice.onclick = () => showUpdate(updateNotice.dataset.text);
+  updateNotice.onclick = () => { checks++; showUpdate(updateNotice.dataset.text); };
   document.querySelector('#update-close').onclick = () => update.close();
   download.onclick = () => { send('download'); update.close(); };
 
   window.printerMenu = name => {
+    // The tour blocks the mouse and Tab key outside its popover, so end it first.
+    document.querySelector('.driver-popover-close-btn')?.click();
     if (document.querySelector('dialog[open]')) return;
     if (name === 'update') {
       showUpdate('Checking for updates…');
